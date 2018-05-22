@@ -10,7 +10,7 @@ from ztlearn.dl.layers import BatchNormalization, Dense, Dropout, Activation
 
 
 data = datasets.load_digits()
-# plot_digits_img_samples(data)
+plot_img_samples(data.data, None)
 
 img_rows = 8
 img_cols = 8
@@ -138,4 +138,4 @@ plot_metric('accuracy', model_epochs, model_stats['d_train_acc'], model_stats['g
 
 noise = np.random.normal(0, 1, (36, latent_dim))
 gen_imgs = generator.predict(noise).reshape((-1, img_rows, img_cols))
-plot_generated_digits_samples(None, gen_imgs)
+plot_generated_img_samples(None, gen_imgs)

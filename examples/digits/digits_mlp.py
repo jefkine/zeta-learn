@@ -9,12 +9,12 @@ from ztlearn.dl.layers import Dropout, Dense, BatchNormalization
 
 # NOTE: Check the random_seed seeding for improperly shuffled data.
 data = datasets.load_digits()
-plot_digits_img_samples(data)
-
 train_data, test_data, train_label, test_label = train_test_split(data.data,
                                                                   data.target,
                                                                   test_size = 0.3,
                                                                   random_seed = 3)
+
+plot_img_samples(train_data, train_label)
 
 opt = register_opt(optimizer_name = 'adam', momentum = 0.01, learning_rate = 0.001)
 
@@ -36,9 +36,8 @@ fit_stats = model.fit(train_data,
 eval_stats = model.evaluate(test_data, one_hot(test_label))
 
 predictions = unhot(model.predict(test_data, True))
-
 print_results(predictions, test_label)
-plot_digits_img_results(test_data, test_label, predictions)
+plot_img_results(test_data, test_label, predictions)
 
 model_name = 'digits_mlp'
 plot_metric('loss', model_epochs, fit_stats['train_loss'], fit_stats['valid_loss'], model_name = model_name)

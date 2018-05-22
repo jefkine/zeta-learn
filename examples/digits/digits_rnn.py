@@ -8,12 +8,12 @@ from ztlearn.dl.optimizers import register_opt
 from ztlearn.dl.layers import RNN, Dense, Flatten
 
 data = datasets.load_digits()
-plot_digits_img_samples(data)
-
 train_data, test_data, train_label, test_label = train_test_split(data.data,
                                                                   data.target,
                                                                   test_size = 0.4,
                                                                   random_seed = 5)
+
+plot_img_samples(train_data, train_label)
 
 opt = register_opt(optimizer_name = 'adam', momentum = 0.01, learning_rate = 0.001)
 
@@ -35,7 +35,7 @@ fit_stats = model.fit(train_data.reshape(-1,8,8),
 predictions = unhot(model.predict(test_data.reshape(-1,8,8), True))
 
 print_results(predictions, test_label)
-plot_digits_img_results(test_data, test_label, predictions)
+plot_img_results(test_data, test_label, predictions)
 
 model_name = 'digits_rnn'
 plot_metric('loss', model_epochs, fit_stats['train_loss'], fit_stats['valid_loss'], model_name = model_name)
