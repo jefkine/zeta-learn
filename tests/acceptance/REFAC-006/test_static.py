@@ -87,9 +87,9 @@ def autodiff_references(tree, path):
 
 
 def test_ac22_only_backend_autodiff_and_models_know_the_mode():
-    """AC-22: outside ztlearn/backend/, ztlearn/autodiff/ and ztlearn/dl/models/, no file under ztlearn/ imports
+    """AC-22: outside ztlearn/backend/, ztlearn/autodiff/, ztlearn/differentiation/ and ztlearn/dl/models/, no file under ztlearn/ imports
     ztlearn.autodiff or references get_differentiation / set_differentiation."""
-    allowed = [os.path.join(LIB, d) + os.sep for d in ('backend', 'autodiff', os.path.join('dl', 'models'))]
+    allowed = [os.path.join(LIB, d) + os.sep for d in ('backend', 'autodiff', 'differentiation', os.path.join('dl', 'models'))]
     checked = [p for p in py_files(LIB) if not any(p.startswith(a) for a in allowed)]
     assert len(checked) >= 25
     problems = {}

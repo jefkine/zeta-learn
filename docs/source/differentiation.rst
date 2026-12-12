@@ -31,6 +31,37 @@ called. Choose the mode before building a model. In ``manual`` mode the attribut
 ``ztlearn.backend`` are the backend module's own functions, with no wrapper. Layers,
 activations and objectives never ask for the mode.
 
+Engines: ``ztlearn.differentiation``
+------------------------------------
+
+``Sequential.train_on_batch`` does not compute gradients itself. It asks ``get_engine()`` for the
+engine of the active mode, calls ``engine.gradients(model, objective, batch_data, batch_label)``,
+takes the optimizer step, clears the gradients and calls ``engine.release(model)`` once, also
+when an earlier step raised.
+
+``gradients``
+    Runs the forward pass once with ``training = True``, sets the ``grad`` of every trainable
+    parameter to a plain array of the parameter's shape and dtype, and returns ``(loss, acc)`` as
+    floats. It changes no parameter value and does not call the optimizer.
+
+``release``
+    Drops whatever the engine left in the model. It is safe to call twice and without a
+    preceding ``gradients``.
+
+``ManualEngine``
+    Drives the layers' hand-written ``backward`` methods. It works in either mode setting.
+
+``TapeEngine``
+    Records the forward pass on the ``ztlearn.autodiff`` tape. It raises ``RuntimeError`` in
+    ``manual`` mode. Its ``release`` replaces the ``Variable`` objects that layers kept as backward
+    caches by plain arrays.
+
+``get_engine()``
+    Reads the mode at each call. In ``manual`` mode it returns a ``ManualEngine``. In ``auto`` mode
+    it returns ``auto_engine()`` when the active backend module defines a function ``auto_engine``,
+    and a ``TapeEngine`` otherwise. ``auto_engine`` is not in a backend's ``__all__`` and is not
+    reachable as ``B.auto_engine``; the numpy backend defines none.
+
 A layer without ``backward``
 ----------------------------
 
