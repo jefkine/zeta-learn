@@ -102,6 +102,19 @@ class Layer(ABC):
     def parameters(self):
         return list(self._parameters) if self._parameters is not None else []
 
+    def buffers(self):
+        """ state that forward depends on besides the parameters: short name -> array or None. none by default """
+        return {}
+
+    def load_buffers(self, mapping):
+        """ set every buffer from mapping (short name -> array); buffers missing from mapping become None """
+        unknown = sorted(set(mapping) - set(self.buffers()))
+        if unknown:
+            raise ValueError('layer {}: unknown buffer(s) {}'.format(self.name, ', '.join(repr(n) for n in unknown)))
+
+        for short_name in self.buffers():
+            setattr(self, short_name, mapping.get(short_name))
+
     @abstractmethod
     def forward(self, inputs, training = False):
         raise NotImplementedError

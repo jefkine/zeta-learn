@@ -56,6 +56,15 @@ generator: call ``backend.seed(n)`` for repeatable runs; ``np.random.seed`` has 
   for p in model.parameters():
       print(p.name, p.value.shape)   # dense_1/weights (8, 64) ...
 
+Saving and loading (version 2.0)
+--------------------------------
+``model.save_weights(path)`` writes the parameters and the layer buffers (such as the running statistics of
+``BatchNormalization``) to one ``.npz`` file; ``model.load_weights(path)`` reads it into a model of the same
+architecture and raises ``ValueError``, changing nothing, when names or shapes differ. With
+``optimizer = True`` on both calls the optimizer state is saved and restored too
+(``optimizer.state_dict()`` and ``optimizer.load_state_dict(state)``), so training can be continued. Files
+are plain arrays, read with ``allow_pickle = False``.
+
 Examples
 --------
 

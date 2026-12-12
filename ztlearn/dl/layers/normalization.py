@@ -41,6 +41,9 @@ class BatchNormalization(Layer):
         self.running_var  = None
         self.running_mean = None
 
+    def buffers(self):
+        return {'running_mean': self.running_mean, 'running_var': self.running_var}
+
     def reduce_axes(self, inputs):
         return (0,) if B.ndim(inputs) == 2 else (0, 2, 3)
 
