@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ztlearn import backend as B
-from ztlearn import autodiff
+from ztlearn.differentiation import get_engine
 
 from ztlearn.utils import LogIfBusy
 from ztlearn.utils import computebar
@@ -81,70 +81,16 @@ class Trainer:
         train_batch_data  = B.asarray(train_batch_data,  dtype = B.floatx())
         train_batch_label = B.asarray(train_batch_label, dtype = B.floatx())
 
+        engine = get_engine()
         try:
-            if B.get_differentiation() == 'auto':
-                loss, acc = self.auto_gradients(train_batch_data, train_batch_label)
-            else:
-                predictions = self.forward(train_batch_data, training = True)
-
-                loss = float(B.mean(self.objective.forward(predictions, train_batch_label)))
-                acc  = float(self.objective.accuracy(predictions, train_batch_label))
-
-                self.backward(self.objective.backward(predictions, train_batch_label))
+            loss, acc = engine.gradients(self, self.objective, train_batch_data, train_batch_label)
             self.optimizer.step(self.parameters(), epoch_num)
         finally:
             for parameter in self.parameters():
                 parameter.grad = None
-            if B.get_differentiation() == 'auto':
-                self.release_traced_state()
+            engine.release(self)
 
         return loss, acc
-
-    def auto_gradients(self, batch_data, batch_label):
-        """ auto mode: trace the forward pass and the loss, set the grad of every trainable parameter from the tape """
-
-        parameters = self.parameters()
-        with autodiff.record(parameters):
-            predictions = self.forward(batch_data, training = True)
-            losses      = B.mean(self.objective.forward(predictions, batch_label))
-
-        try:
-            if isinstance(losses, autodiff.Variable):
-                loss = float(losses.value)
-                acc  = float(self.objective.accuracy(predictions.value, batch_label))
-                autodiff.backward(losses, parameters)
-            else:
-                # no trainable parameter reached the loss: every gradient is zero
-                loss = float(losses)
-                acc  = float(self.objective.accuracy(predictions, batch_label))
-                for parameter in parameters:
-                    if parameter.trainable:
-                        parameter.grad = B.zeros_like(parameter.value)
-        finally:
-            del predictions, losses
-
-        return loss, acc
-
-    @staticmethod
-    def plain_state(value):
-        """ value with every Variable inside it (also in lists, tuples and dicts) replaced by its plain array """
-
-        if isinstance(value, autodiff.Variable):
-            return value.value
-        if isinstance(value, (list, tuple)):
-            return type(value)(Trainer.plain_state(item) for item in value)
-        if isinstance(value, dict):
-            return {key: Trainer.plain_state(item) for key, item in value.items()}
-        return value
-
-    def release_traced_state(self):
-        """ replace the Variables that the layers kept from the forward pass (backward caches) by their plain arrays """
-
-        for layer in self.layers:
-            for name, value in list(vars(layer).items()):
-                plain = self.plain_state(value)
-                if plain is not value:
-                    setattr(layer, name, plain)
 
     def test_on_batch(self,
                             test_batch_data,

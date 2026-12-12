@@ -63,7 +63,9 @@ Gradients come from each layer's hand-written ``backward`` (``manual``, the defa
 reverse-mode tape over the forward pass (``auto``). Choose with ``ZTLEARN_DIFF=auto`` in the
 environment or ``backend.set_differentiation('auto')`` before building a model. In ``auto`` mode
 a custom layer needs only ``build``, ``forward`` and ``parameters``; in ``manual`` mode it
-raises ``NotImplementedError`` when trained. See ``docs/source/differentiation.rst``.
+raises ``NotImplementedError`` when trained. Each mode has an engine in ``ztlearn.differentiation``
+(``ManualEngine``, ``TapeEngine``) that the trainer calls through ``get_engine()``. See
+``docs/source/differentiation.rst``.
 
 Saving and loading (version 2.0)
 --------------------------------
