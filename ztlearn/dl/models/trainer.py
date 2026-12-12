@@ -5,6 +5,7 @@ from ztlearn import backend as B
 from ztlearn.utils import LogIfBusy
 from ztlearn.utils import computebar
 from ztlearn.utils import minibatches
+from ztlearn.utils import num_batches
 
 
 class Trainer:
@@ -76,11 +77,14 @@ class Trainer:
 
         self.require_compiled('train_on_batch')
 
+        train_batch_data  = B.asarray(train_batch_data,  dtype = B.floatx())
+        train_batch_label = B.asarray(train_batch_label, dtype = B.floatx())
+
         try:
             predictions = self.forward(train_batch_data, training = True)
 
-            loss = B.mean(self.objective.forward(predictions, train_batch_label))
-            acc  = self.objective.accuracy(predictions, train_batch_label)
+            loss = float(B.mean(self.objective.forward(predictions, train_batch_label)))
+            acc  = float(self.objective.accuracy(predictions, train_batch_label))
 
             self.backward(self.objective.backward(predictions, train_batch_label))
             self.optimizer.step(self.parameters(), epoch_num)
@@ -97,10 +101,13 @@ class Trainer:
 
         self.require_compiled('test_on_batch')
 
+        test_batch_data  = B.asarray(test_batch_data,  dtype = B.floatx())
+        test_batch_label = B.asarray(test_batch_label, dtype = B.floatx())
+
         predictions = self.forward(test_batch_data, training = train_mode)
 
-        loss = B.mean(self.objective.forward(predictions, test_batch_label))
-        acc  = self.objective.accuracy(predictions, test_batch_label)
+        loss = float(B.mean(self.objective.forward(predictions, test_batch_label)))
+        acc  = float(self.objective.accuracy(predictions, test_batch_label))
 
         return loss, acc
 
@@ -112,23 +119,22 @@ class Trainer:
                        shuffle_data = True,
                        verbose      = False):
                        
-        eval_stats = {'valid_batches' : 0, 'valid_loss': [], 'valid_acc': []}
+        eval_stats = {'valid_batches' : num_batches(len(test_data), batch_size), 'valid_loss': [], 'valid_acc': []}
 
-        batches = minibatches(test_data, test_label, batch_size, shuffle_data)
-        eval_stats['valid_batches'] = len(batches)
+        for idx, (test_batch_data, test_batch_label) in enumerate(minibatches(test_data, test_label, batch_size, shuffle_data)):
+            loss, acc = self.test_on_batch(test_batch_data, test_batch_label)
 
-        for idx, (test_data_batch_data, test_batch_label) in enumerate(batches):
-            loss, acc = self.test_on_batch(test_data_batch_data, test_batch_label)
-
-            eval_stats['valid_loss'].append(B.mean(loss))
-            eval_stats['valid_acc'].append(B.mean(acc))
+            eval_stats['valid_loss'].append(loss)
+            eval_stats['valid_acc'].append(acc)
 
             if verbose:
-                print('VALIDATION: loss: {:2.4f} accuracy: {:2.4f}'.format(eval_stats['valid_loss'], eval_stats['valid_acc']))
+                print('VALIDATION: Batch-{} loss: {:2.4f} accuracy: {:2.4f}'.format(idx+1, loss, acc))
             else:
                 computebar(eval_stats['valid_batches'], idx)
 
         return eval_stats
 
     def predict(self, sample_input, train_mode = False):
+        sample_input = B.asarray(sample_input, dtype = B.floatx())
+
         return self.forward(sample_input, training = train_mode)

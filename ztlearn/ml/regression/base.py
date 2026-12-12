@@ -30,6 +30,8 @@ class Regression(object):
     @LogIfBusy
     def fit(self, inputs, targets, verbose = False):
         fit_stats    = {"train_loss": [], "train_acc": [], "valid_loss": [], "valid_acc": []}
+        inputs       = B.asarray(inputs,  dtype = B.floatx())
+        targets      = B.asarray(targets, dtype = B.floatx())
         inputs       = B.column_stack((B.ones((inputs.shape[0],)), inputs))
         self.weights = Parameter(self.init_method.initialize_weights((inputs.shape[1], )), 'regression/weights')
         self.optimizer.parameter_states = {} # fresh optimizer state for fresh weights
@@ -63,6 +65,7 @@ class Regression(object):
         return fit_stats
 
     def predict(self, inputs):
+        inputs = B.asarray(inputs, dtype = B.floatx())
         inputs = B.column_stack((B.ones((inputs.shape[0],)), inputs))
 
         return inputs @ self.weights.value

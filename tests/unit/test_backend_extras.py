@@ -92,37 +92,47 @@ def test_conversion_extras():
     assert B.array_str(np.array([1.0, 2.5])) == '[1.0000 2.5000]'
 
 
-def test_random_state_with_seed_is_repeatable_and_leaves_global_stream_alone():
-    np.random.seed(3)
-    expected = np.random.uniform(size = 2)
-    np.random.seed(3)
+def test_random_state_with_seed_is_repeatable_and_leaves_backend_and_global_streams_alone():
+    state = np.random.get_state()[1].copy()
+    B.seed(3)
+    expected = B.uniform(size = 2)
+    B.seed(3)
     first  = B.random_state(5).permutation(10)
     second = B.random_state(5).permutation(10)
     assert np.array_equal(first, second)
     assert np.array_equal(first, np.random.RandomState(5).permutation(10))
     assert np.array_equal(B.uniform(size = 2), expected)
     assert np.array_equal(B.random_state(7).choice(10, 4), np.random.RandomState(7).choice(range(10), 4))
+    assert np.array_equal(np.random.get_state()[1], state)
 
 
-def test_random_state_without_seed_uses_global_generator():
-    np.random.seed(9)
-    expected = np.random.permutation(8)
-    np.random.seed(9)
+def test_random_state_without_seed_uses_backend_generator():
+    state = np.random.get_state()[1].copy()
+    B.seed(9)
+    expected = B.permutation(8)
+    B.seed(9)
     assert np.array_equal(B.random_state().permutation(8), expected)
+    assert np.array_equal(np.random.get_state()[1], state)
 
 
-def test_randint_uses_global_generator():
-    np.random.seed(2)
-    expected = np.random.randint(1, 9)
-    np.random.seed(2)
+def test_randint_uses_backend_generator():
+    B.seed(2)
+    expected = B.randint(1, 9)
+    B.seed(2)
     assert B.randint(1, 9) == expected
+    B.seed(2)
+    np.random.seed(5) # numpy's global stream has no effect on it
+    reseeded = B.randint(1, 1000000)
+    B.seed(2)
+    assert B.randint(1, 1000000) == reseeded
 
 
-def test_dropout_mask_stream_equals_uniform_draw_compared_to_keep_prob():
-    np.random.seed(4)
-    draw = np.random.random((3, 4))
-    np.random.seed(4)
-    assert np.array_equal(B.dropout_mask((3, 4), 0.8), (draw < 0.8) / 0.8)
+def test_dropout_mask_is_repeatable_after_seed_and_scaled_by_keep_prob():
+    B.seed(4)
+    first = B.dropout_mask((3, 4), 0.8)
+    B.seed(4)
+    assert np.array_equal(B.dropout_mask((3, 4), 0.8), first)
+    assert set(np.unique(first).tolist()) <= {0., 1.25}
 
 
 def test_window_helpers():

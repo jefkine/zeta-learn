@@ -91,17 +91,29 @@ def kfold_split(samples, labels, n_splits = 5, shuffle = False, random_seed = No
     return sample_folds, label_folds
 
 
+def _check_batch_size(batch_size):
+    if isinstance(batch_size, bool) or not isinstance(batch_size, Integral) or batch_size < 1:
+        raise ValueError('batch_size must be an int >= 1, got {!r}'.format(batch_size))
+
+def num_batches(num_samples, batch_size):
+    """ the number of batches of at most batch_size that num_samples samples make: ceil(num_samples / batch_size) """
+    _check_batch_size(batch_size)
+    return -(-int(num_samples) // int(batch_size))
+
 def minibatches(input_data, input_label, batch_size, shuffle):
-    """ generate minibatches on a given input data matrix """
+    """ generate (data, label) minibatches on a given input data matrix, one batch at a time """
     assert input_data.shape[0] == input_label.shape[0], 'input data and label sizes do not match!'
-    minibatches = []
-    indices     = B.permutation(input_data.shape[0]) if shuffle else B.arange(input_data.shape[0])
+    _check_batch_size(batch_size)
 
-    for idx in range(0, input_data.shape[0], batch_size):
-        mini_batch = indices[idx:idx + batch_size]
-        minibatches.append((input_data[mini_batch], input_label[mini_batch]))
+    num_samples = input_data.shape[0]
+    indices     = B.permutation(num_samples) if shuffle else None
 
-    return minibatches
+    for idx in range(0, num_samples, batch_size):
+        if indices is None:
+            yield input_data[idx:idx + batch_size], input_label[idx:idx + batch_size]
+        else:
+            mini_batch = indices[idx:idx + batch_size]
+            yield input_data[mini_batch], input_label[mini_batch]
 
 def normalize(input_data, axis = -1, order = 2):
     """ compute normalization (order) for a given input matrix, order and axis """

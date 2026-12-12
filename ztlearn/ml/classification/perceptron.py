@@ -33,6 +33,8 @@ class Perceptron:
     @LogIfBusy
     def fit(self, inputs, targets, verbose = False):
         fit_stats = {"train_loss": [], "train_acc": [], "valid_loss": [], "valid_acc": []}
+        inputs    = B.asarray(inputs,  dtype = B.floatx())
+        targets   = B.asarray(targets, dtype = B.floatx())
 
         self.weights = Parameter(self.init_method.initialize_weights((inputs.shape[1], targets.shape[1])), 'perceptron/weights')
         self.bias    = Parameter(B.zeros((1, targets.shape[1])), 'perceptron/bias')
@@ -64,7 +66,7 @@ class Perceptron:
         return fit_stats
 
     def predict(self, inputs):
-        # return self.activate.forward(inputs @ self.weights.value + self.bias.value)
+        inputs = B.asarray(inputs, dtype = B.floatx())
         return inputs @ self.weights.value + self.bias.value
 
     @property

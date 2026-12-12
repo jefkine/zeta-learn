@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from ztlearn import backend as B
 from ztlearn.parameter import Parameter
 from ztlearn.optimizers import OptimizationFunction
 from ztlearn.decayers import DecayFunction
@@ -55,15 +56,17 @@ def test_regularizers_by_hand():
 
 
 @pytest.mark.parametrize('name, expected', [
-    ('he_normal',     lambda s: np.random.normal(0., np.sqrt(2. / 36), s)),
-    ('glorot_uniform', lambda s: np.random.uniform(-np.sqrt(6. / (36 + 48)), np.sqrt(6. / (36 + 48)), s)),
+    ('he_normal',      lambda s: B.normal(0., np.sqrt(2. / 36), s)),
+    ('glorot_uniform', lambda s: B.uniform(-np.sqrt(6. / (36 + 48)), np.sqrt(6. / (36 + 48)), s)),
 ])
-def test_initializers_draw_same_stream_as_numpy(name, expected):
+def test_initializers_draw_from_backend_generator_and_leave_numpy_global_state_alone(name, expected):
     shape = (4, 3) # the library takes the receptive field as shape[0] * shape[1] = 12: fan_in 36, fan_out 48
-    np.random.seed(7)
+    state = np.random.get_state()[1].copy()
+    B.seed(7)
     got = InitializeWeights(name).initialize_weights(shape)
-    np.random.seed(7)
+    B.seed(7)
     assert np.array_equal(got, expected(shape))
+    assert np.array_equal(np.random.get_state()[1], state)
 
 
 def test_initializer_fans_for_conv_shape():
@@ -72,7 +75,7 @@ def test_initializer_fans_for_conv_shape():
 
 
 def test_identity_and_constants():
-    assert InitializeWeights('identity').initialize_weights((3, 3)).dtype == np.float32
+    assert InitializeWeights('identity').initialize_weights((3, 3)).dtype == np.dtype(B.floatx())
     assert np.array_equal(InitializeWeights('zeros').initialize_weights((2, 2)), np.zeros((2, 2)))
     assert np.array_equal(InitializeWeights('ones').initialize_weights((2, 2)), np.ones((2, 2)))
 

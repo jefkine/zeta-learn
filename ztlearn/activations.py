@@ -319,7 +319,7 @@ class SoftPlus:
             numpy.array: the output of the SoftPlus derivative applied to the input
         """
 
-        return Sigmoid({}).activation(input_signal)
+        return B.exp(-B.logaddexp(0, -input_signal)) # the sigmoid, written out so no Sigmoid object is made per call
 
     @property
     def activation_name(self):

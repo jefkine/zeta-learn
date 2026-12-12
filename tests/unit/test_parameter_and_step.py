@@ -6,6 +6,7 @@ Sequential training step.
 """
 
 import numpy as np
+from ztlearn import backend as B
 import pytest
 
 from ztlearn.parameter import Parameter
@@ -118,7 +119,7 @@ def test_resolve():
 
 
 def build_model(prefix = ''):
-    np.random.seed(0)
+    B.seed(0)
     model = Sequential(init_method = 'he_uniform', layer_prefix = prefix)
     model.add(Dense(4, activation = 'relu', input_shape = (3,)))
     model.add(Dense(2))

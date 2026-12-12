@@ -15,7 +15,7 @@ Selection
 
     B.get_backend()      # 'numpy'
     B.set_backend('numpy')
-    B.zeros((2, 3))      # float64 zeros
+    B.zeros((2, 3))      # zeros of floatx(), float32 unless set_floatx changed it
 
 At import the name is read from the environment variable ``ZTLEARN_BACKEND``; unset or empty
 means ``'numpy'``. The name is case-sensitive. ``set_backend(name)`` and an unknown value of
@@ -146,7 +146,7 @@ Shape and indexing
 Random
 ~~~~~~
 
-In this phase every draw is made from numpy's global generator, so ``np.random.seed`` still makes runs repeatable. ``random_state(seed)`` returns an object with ``choice(n, size)`` and ``permutation(n)``; with a seed it uses its own generator and leaves the global one alone. There is no ``seed`` function yet.
+The backend owns one random generator, seeded from the operating system in a fresh process. ``seed(n)`` reseeds it with an int ``n >= 0`` (``None`` reseeds from the operating system); it is the only way to seed the library. ``bool``, ``float``, ``str`` and other non-int arguments raise ``TypeError``, a negative int raises ``ValueError``, and a rejected seed changes nothing. After ``seed(n)`` the same calls in the same order give the same values, in the same process and in another. ``normal``, ``uniform``, ``dropout_mask``, ``permutation`` and ``randint`` draw from this generator, and no library code uses numpy's global generator, so ``np.random.seed`` has no effect on the library. ``normal``, ``uniform`` and ``dropout_mask`` return ``floatx()`` when ``dtype`` is ``None``; the float32 dropout mask is drawn in float32. ``random_state(seed)`` returns an object with ``choice(n, size)`` and ``permutation(n)``; with a seed it uses its own legacy numpy generator (``numpy.random.RandomState(seed)``), with ``None`` it draws from the backend generator.
 
 
 .. code-block:: text
@@ -154,6 +154,7 @@ In this phase every draw is made from numpy's global generator, so ``np.random.s
     normal(loc=0.0, scale=1.0, size=None, dtype=None)
     uniform(low=0.0, high=1.0, size=None, dtype=None)
     dropout_mask(shape, keep_prob, dtype=None)
+    seed(n=None)
     permutation(n)
     randint(low, high=None, size=None)
     random_state(seed=None)
@@ -162,7 +163,7 @@ In this phase every draw is made from numpy's global generator, so ``np.random.s
 In-place-or-return
 ~~~~~~~~~~~~~~~~~~
 
-On the numpy backend these write into ``x`` and return it. Callers rebind the result (``p.value = B.isub(p.value, delta)``) and never rely on ``x`` having changed.
+On the numpy backend these write into their first argument and return it. Callers rebind the result (``p.value = B.isub(p.value, delta)``) and never rely on the argument having changed. ``iadd``, ``isub``, ``imul`` and ``idiv`` combine ``x`` with ``y`` into ``x``. ``iaddscaled(x, y, alpha, scratch)`` writes ``x + alpha * y`` into ``x`` and forms ``alpha * y`` in ``scratch``, an array shaped like ``y``. The ``*_into`` functions take the destination ``out`` first and write the result of the operation on the following arguments into it: ``add_into``, ``subtract_into``, ``multiply_into``, ``divide_into``, ``square_into``, ``sqrt_into``, ``abs_into`` and ``maximum_into``. Together they let an optimizer step run without allocating an array the size of a parameter.
 
 
 .. code-block:: text
@@ -170,6 +171,16 @@ On the numpy backend these write into ``x`` and return it. Callers rebind the re
     iadd(x, y)
     isub(x, y)
     imul(x, y)
+    idiv(x, y)
+    iaddscaled(x, y, alpha, scratch)
+    add_into(out, x, y)
+    subtract_into(out, x, y)
+    multiply_into(out, x, y)
+    divide_into(out, x, y)
+    square_into(out, x)
+    sqrt_into(out, x)
+    abs_into(out, x)
+    maximum_into(out, x, y)
 
 
 Network primitives
@@ -197,7 +208,7 @@ Image layout is ``(N, C, H, W)``; ``strides`` and ``pool_size`` are ``(height, w
 Conversion and information
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``floatx()`` is ``'float64'`` unless ``set_floatx`` changes it; ``set_floatx`` accepts ``'float32'`` and ``'float64'`` and raises ``ValueError`` otherwise. ``shape`` returns a tuple of Python ints and ``dtype`` the dtype name. ``array_str`` formats an array with a float format string.
+``floatx()`` is ``'float32'`` in a fresh process; ``set_floatx`` accepts ``'float32'`` and ``'float64'`` and raises ``ValueError`` otherwise. Call ``set_floatx`` before building a model: parameters and initializers are created in ``floatx()``, and the trainer converts every batch to it. Mixing float types is not supported. ``sqrt``, ``exp``, ``log``, ``square``, ``abs``, ``tanh`` and ``sign`` return a Python ``float`` when given a Python ``int`` or ``float``, and keep the dtype of an array. ``shape`` returns a tuple of Python ints and ``dtype`` the dtype name. ``array_str`` formats an array with a float format string.
 
 
 .. code-block:: text

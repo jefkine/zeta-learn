@@ -6,10 +6,10 @@ and completion report, and each ends with all tests passing so it can be merged 
 
 | Task | Phase | Scope | Risk | Status |
 |---|---|---|---|---|
-| REFAC-001 | 1. Safety net | Gradient tests for every layer, objective and activation; three-step optimizer tests; known-bug tests as strict expected failures; `benchmarks/cnn_batch.py`; Python >= 3.9 | medium | Spec drafted, waiting for Gate A |
-| REFAC-002 | 2. Parameters and one optimizer step | `Parameter`, new `Layer` base, `backward` sets gradients only, `Optimizer.step` with per-parameter state, the eight known bugs fixed, version 2.0.0 | medium | Not started |
-| REFAC-003 | 3. Backend module | `ztlearn/backend/` with `numpy_backend.py`; convolution and pooling as backend primitives; numpy calls replaced by `B` | medium | Not started |
-| REFAC-004 | 4. Float type, randomness and speed | float32 default, backend random generator, `isub` and scratch arrays, objects built once, `minibatches` generator | medium | Not started |
+| REFAC-001 | 1. Safety net | Gradient tests for every layer, objective and activation; three-step optimizer tests; known-bug tests as strict expected failures; `benchmarks/cnn_batch.py`; Python >= 3.9 | medium | Committed `7707026`; conditional pass, human sign-off pending |
+| REFAC-002 | 2. Parameters and one optimizer step | `Parameter`, new `Layer` base, `backward` sets gradients only, `Optimizer.step` with per-parameter state, the eight known bugs fixed, version 2.0.0 | medium | Committed `cd5a1c6`; conditional pass, human sign-off pending |
+| REFAC-003 | 3. Backend module | `ztlearn/backend/` with `numpy_backend.py`; convolution and pooling as backend primitives; numpy calls replaced by `B` | medium | Committed `a045fdc`; conditional pass, human sign-off pending |
+| REFAC-004 | 4. Float type, randomness and speed | float32 default, backend random generator, `isub` and scratch arrays, objects built once, `minibatches` generator | medium | Spec drafted, waiting for Gate A |
 | REFAC-005 | 5. Save and load | `save_weights`, `load_weights`, optimizer `state_dict` | medium | Not started |
 | REFAC-006 | 6. Second backend | `torch_backend.py` on CPU then GPU; suite runs once per backend | medium | Not started |
 
@@ -30,3 +30,8 @@ that needs it: array operations only for non-numpy backends (phase 3); float32 d
 - Source-spec acceptance items that only the last phases can satisfy (no numpy import outside
   the backend, both backends green, digits CNN at 97%, docs updated) are assigned to the task
   that completes them and are not claimed earlier.
+
+## Not assigned to a phase
+
+- Batched recurrent maths (source spec, "Still required in the refactor"): no migration phase
+  names it. REFAC-004 leaves it out; the human decides where it goes.

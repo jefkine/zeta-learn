@@ -52,6 +52,15 @@ class GRU(Layer):
     def output_shape(self):
         return self.input_shape
 
+    def activation_objects(self):
+        # the gate and cell activation objects, built on first use and again only when a name changes
+        names = (self.gate_activation, self.activation or 'tanh')
+        if getattr(self, '_activation_names', None) != names:
+            self._activation_objects = (activate(names[0]), activate(names[1]))
+            self._activation_names   = names
+
+        return self._activation_objects
+
     def create_parameters(self):
         _, input_dim = self.input_shape
         z_dim        = self.h_units + input_dim # concatenate (input_dim, h_units) vector
@@ -76,8 +85,7 @@ class GRU(Layer):
         self.inputs = inputs
         batch_size, time_steps, input_dim = inputs.shape
 
-        gate = activate(self.gate_activation)
-        act  = activate(self.activation or 'tanh')
+        gate, act = self.activation_objects()
 
         # per-step results, stacked along the time axis after the loop
         update_in, reset_in, cell_in = [], [], []
@@ -129,8 +137,7 @@ class GRU(Layer):
     def backward(self, grad):
         _, time_steps, input_dim = grad.shape
 
-        gate = activate(self.gate_activation)
-        act  = activate(self.activation or 'tanh')
+        gate, act = self.activation_objects()
 
         if self.trainable:
             dW_update = B.zeros_like(self.W_update.value)

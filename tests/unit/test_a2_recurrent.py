@@ -5,6 +5,7 @@ import ast
 import os
 
 import numpy as np
+from ztlearn import backend as B
 import pytest
 
 from ztlearn.dl.layers.recurrent import RNN, GRU, LSTM
@@ -16,7 +17,7 @@ STEPS, DIM, UNITS, BATCH = 4, 3, 5, 2
 
 
 def make(cls):
-    np.random.seed(7)
+    B.seed(7)
     kw    = {'bptt_truncate': STEPS} if cls is RNN else {}
     layer = cls(UNITS, **kw)
     layer.weight_initializer = 'glorot_uniform'
@@ -69,7 +70,7 @@ def test_input_and_parameter_gradients_match_finite_differences(cls):
 def test_rnn_truncation_limits_the_gradient_reach():
     layer = RNN(UNITS, bptt_truncate = 1)
     layer.weight_initializer = 'glorot_uniform'
-    np.random.seed(2)
+    B.seed(2)
     layer.build((STEPS, DIM))
     x = np.random.RandomState(3).randn(BATCH, STEPS, DIM)
     g = np.zeros((BATCH, STEPS, DIM))

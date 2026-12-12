@@ -1,4 +1,5 @@
 import numpy as np
+from ztlearn import backend as B
 import pytest
 
 from ztlearn.dl.layers import RNN, GRU, LSTM, Activation
@@ -24,7 +25,7 @@ def test_none_matches_explicit_tanh_output(cls):
     x = np.random.RandomState(1).randn(2, 3, 4)
     outs = []
     for act in (None, 'tanh'):
-        np.random.seed(5)
+        B.seed(5)
         layer = cls(3, activation = act, input_shape = (3, 4))
         layer.weight_initializer = 'he_uniform'
         layer.build(None)
