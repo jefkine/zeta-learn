@@ -98,3 +98,102 @@ def col2im_indices(cols, x_shape, field_height = 3, field_width = 3, padding = (
     return x_padded[:, :, pad_size:-pad_size, pad_size:-pad_size]
 
 pass
+
+
+#-----------------------------------------------------------------------------#
+#                 IM2COL AND COL2IM USING KERNEL OFFSET SLICES                #
+#-----------------------------------------------------------------------------#
+
+def get_window_dims(input_height, input_width, field_height, field_width, padding, strides):
+    """ number of window positions along the height and width of a padded input """
+    pad_height, pad_width = padding
+
+    out_height = (input_height + int(np.sum(pad_height)) - field_height) // strides[0] + 1
+    out_width  = (input_width  + int(np.sum(pad_width))  - field_width)  // strides[1] + 1
+
+    return out_height, out_width
+
+def pad_inputs(x, padding):
+    """ zero pad the height and width of a (N, C, H, W) input. returns the input itself when there is no padding """
+    (pad_top, pad_bottom), (pad_left, pad_right) = padding
+    if pad_top == pad_bottom == pad_left == pad_right == 0:
+        return x
+
+    N, C, H, W = x.shape
+    x_padded   = np.zeros((N, C, H + pad_top + pad_bottom, W + pad_left + pad_right), dtype = x.dtype)
+    x_padded[:, :, pad_top:pad_top + H, pad_left:pad_left + W] = x
+
+    return x_padded
+
+def im2col(x, field_height, field_width, padding = ((0, 0), (0, 0)), strides = (1, 1)):
+
+    """
+    **im2col using one slice copy per kernel offset**
+
+    Copies the  input into columns  with  field_height * field_width  contiguous
+    slice copies  instead of fancy indexing. The rows are ordered  (channel, row
+    offset, column offset) which is the same order as im2col_indices so that the
+    reshaped weights can be used unchanged. The columns are ordered (sample,
+    output row, output column) while im2col_indices orders them (output row,
+    output column, sample).
+
+    Args:
+        x       (numpy.array): inputs of shape (N, C, H, W)
+        padding (tuple): ((pad_top, pad_bottom), (pad_left, pad_right))
+        strides (tuple): (stride_height, stride_width)
+
+    Returns:
+        numpy.array: columns of shape (C * field_height * field_width, N * out_height * out_width)
+    """
+
+    N, C, H, W                  = x.shape
+    (pad_top, _), (pad_left, _) = padding
+    stride_height, stride_width = strides
+    out_height, out_width       = get_window_dims(H, W, field_height, field_width, padding, strides)
+
+    # channels first so that every slice copy below is over contiguous memory
+    x_padded = np.zeros((C, N, H + int(np.sum(padding[0])), W + int(np.sum(padding[1]))), dtype = x.dtype)
+    x_padded[:, :, pad_top:pad_top + H, pad_left:pad_left + W] = x.transpose(1, 0, 2, 3)
+
+    cols = np.empty((C, field_height, field_width, N, out_height, out_width), dtype = x.dtype)
+    for i in range(field_height):
+        for j in range(field_width):
+            cols[:, i, j] = x_padded[:,
+                                     :,
+                                     i:i + stride_height * out_height:stride_height,
+                                     j:j + stride_width  * out_width:stride_width]
+
+    return cols.reshape(C * field_height * field_width, N * out_height * out_width)
+
+def col2im(cols, x_shape, field_height, field_width, padding = ((0, 0), (0, 0)), strides = (1, 1)):
+
+    """
+    **col2im using one slice add per kernel offset**
+
+    The inverse of im2col: adds  every column  back into  the position  it  was
+    copied from. Uses field_height * field_width slice adds instead of np.add.at
+
+    Args:
+        cols    (numpy.array): columns of shape (C * field_height * field_width, N * out_height * out_width)
+        x_shape (tuple): the (N, C, H, W) shape of the inputs given to im2col
+
+    Returns:
+        numpy.array: array of shape (N, C, H, W)
+    """
+
+    N, C, H, W                  = x_shape
+    (pad_top, _), (pad_left, _) = padding
+    stride_height, stride_width = strides
+    out_height, out_width       = get_window_dims(H, W, field_height, field_width, padding, strides)
+
+    cols     = cols.reshape(C, field_height, field_width, N, out_height, out_width)
+    x_padded = np.zeros((C, N, H + int(np.sum(padding[0])), W + int(np.sum(padding[1]))), dtype = cols.dtype)
+
+    for i in range(field_height):
+        for j in range(field_width):
+            x_padded[:,
+                     :,
+                     i:i + stride_height * out_height:stride_height,
+                     j:j + stride_width  * out_width:stride_width] += cols[:, i, j]
+
+    return np.ascontiguousarray(x_padded[:, :, pad_top:pad_top + H, pad_left:pad_left + W].transpose(1, 0, 2, 3))

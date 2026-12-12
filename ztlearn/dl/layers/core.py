@@ -157,7 +157,8 @@ class Dropout(Layer):
         if 0. < self.drop < 1.:
             keep_prob = (1 - self.drop)
             if train_mode:
-                self.mask = np.random.binomial(1, keep_prob, size = inputs.shape) / keep_prob
+                # a uniform draw compared to keep_prob is the same bernoulli mask as np.random.binomial, drawn faster
+                self.mask = (np.random.random(inputs.shape) < keep_prob).astype(inputs.dtype) / keep_prob
                 keep_prob = self.mask
             return inputs * keep_prob
         else:

@@ -4,6 +4,9 @@ import numpy as np
 
 from .base import Layer
 from ztlearn.utils import get_pad
+from ztlearn.utils import im2col
+from ztlearn.utils import col2im
+from ztlearn.utils import get_window_dims
 from ztlearn.utils import unroll_inputs
 from ztlearn.utils import im2col_indices
 from ztlearn.utils import col2im_indices
@@ -113,39 +116,45 @@ class Conv2D(Conv):
 
         input_num, input_depth, input_height, input_width = inputs.shape
 
-        pad_height, pad_width = get_pad(self.padding,
-                                                      input_height,
-                                                      input_width,
-                                                      self.strides[0],
-                                                      self.strides[1],
-                                                      self.kernel_size[0],
-                                                      self.kernel_size[1])
+        self.pad = get_pad(self.padding,
+                                         input_height,
+                                         input_width,
+                                         self.strides[0],
+                                         self.strides[1],
+                                         self.kernel_size[0],
+                                         self.kernel_size[1])
+
+        pad_height, pad_width = self.pad
 
         # confirm dimensions
         assert (input_height + np.sum(pad_height) - self.kernel_size[0]) % self.strides[0] == 0, 'height does not work'
         assert (input_width  + np.sum(pad_width)  - self.kernel_size[1]) % self.strides[1] == 0, 'width does not work'
 
         # compute output_height and output_width
-        output_height, output_width = get_output_dims(input_height, input_width, self.kernel_size, self.strides, self.padding)
+        output_height, output_width = get_window_dims(input_height,
+                                                                    input_width,
+                                                                    self.kernel_size[0],
+                                                                    self.kernel_size[1],
+                                                                    self.pad,
+                                                                    self.strides)
 
-        # convert to columns
-        self.input_col = im2col_indices(inputs,
-                                                self.kernel_size[0],
-                                                self.kernel_size[1],
-                                                padding = (pad_height, pad_width),
-                                                stride  = 1)
+        # convert to columns: (input_depth * kernel_height * kernel_width, input_num * output_height * output_width)
+        self.input_col = im2col(inputs,
+                                        self.kernel_size[0],
+                                        self.kernel_size[1],
+                                        padding = self.pad,
+                                        strides = self.strides)
 
-        self.weight_col =  self.weights.reshape(self.filter_num, -1)
+        self.weight_col = self.weights.reshape(self.filter_num, -1)
 
         # calculate ouput
         output = self.weight_col @ self.input_col + self.bias
-        output = output.reshape(self.filter_num, int(output_height), int(output_width), input_num)
+        output = output.reshape(self.filter_num, input_num, output_height, output_width)
 
-        return output.transpose(3, 0, 1, 2)
+        return np.ascontiguousarray(output.transpose(1, 0, 2, 3))
 
     def pass_backward(self, grad, epoch_num, batch_num, batch_size):
-        input_num, input_depth, input_height, input_width = self.input_shape
-        doutput_reshaped = grad.transpose(1, 2, 3, 0).reshape(self.filter_num, -1)
+        doutput_reshaped = grad.transpose(1, 0, 2, 3).reshape(self.filter_num, -1)
 
         if self.is_trainable:
 
@@ -164,20 +173,12 @@ class Conv2D(Conv):
         weight_reshape = self.weights.reshape(self.filter_num, -1)
         dinput_col     = weight_reshape.T @ doutput_reshaped
 
-        pad_height, pad_width = get_pad(self.padding,
-                                                      input_height,
-                                                      input_width,
-                                                      self.strides[0],
-                                                      self.strides[1],
-                                                      self.kernel_size[0],
-                                                      self.kernel_size[1])
-
-        dinputs = col2im_indices(dinput_col,
-                                             self.input_shape,
-                                             self.kernel_size[0],
-                                             self.kernel_size[1],
-                                             padding = (pad_height, pad_width),
-                                             stride = self.strides[0])
+        dinputs = col2im(dinput_col,
+                                     self.input_shape,
+                                     self.kernel_size[0],
+                                     self.kernel_size[1],
+                                     padding = self.pad,
+                                     strides = self.strides)
 
         return dinputs
 
