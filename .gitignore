@@ -10,7 +10,7 @@ ztlearn/datasets/mnist/t10k-images-idx3-ubyte.gz
 ztlearn/datasets/mnist/t10k-labels-idx1-ubyte.gz
 ztlearn/datasets/mnist/train-images-idx3-ubyte.gz
 ztlearn/datasets/mnist/train-labels-idx1-ubyte.gz
-ztlearn/datasets/pima/pima-indians-diabetes.data
+ztlearn/datasets/pima/diabetes.arff
 ztlearn/datasets/cifar/cifar_10/cifar-10-batches-py/
 ztlearn/datasets/cifar/cifar_10/cifar-10-python.tar.gz
 ztlearn/datasets/cifar/cifar_100/cifar-100-python/
