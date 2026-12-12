@@ -33,7 +33,7 @@ __all__ = [
 
     # shape and indexing
     'reshape', 'concatenate', 'stack', 'column_stack', 'repeat', 'pad', 'expand_dims', 'squeeze', 'roll', 'delete',
-    'take', 'nonzero', 'index_update',
+    'take', 'nonzero', 'index_update', 'index_add',
 
     # random
     'seed', 'normal', 'uniform', 'dropout_mask', 'permutation', 'randint', 'random_state',
@@ -47,7 +47,7 @@ __all__ = [
     'avg_pool2d_backward', 'embedding_lookup', 'embedding_backward', 'im2col', 'col2im', 'get_pad', 'get_window_dims',
 
     # conversion and information
-    'to_numpy', 'tolist', 'array_str', 'astype', 'copy', 'floatx', 'set_floatx', 'shape', 'dtype', 'ndim', 'size',
+    'to_numpy', 'tolist', 'array_str', 'detach', 'astype', 'copy', 'floatx', 'set_floatx', 'shape', 'dtype', 'ndim', 'size',
 
     # files
     'save_arrays', 'load_arrays'
@@ -313,6 +313,17 @@ def index_update(x, indices, values):
     updated[indices] = values
     return updated
 
+def index_add(x, indices, values):
+    """ a copy of x in which values are added at x[indices]; a repeated index accumulates. x itself is not written """
+    x         = np.asarray(x)
+    positions = np.arange(x.size).reshape(x.shape)[indices]  # flat position in x of every selected element
+    values    = np.broadcast_to(values, positions.shape)
+
+    # one weighted count per position of x: a position selected several times receives the sum of its values
+    sums = np.bincount(positions.ravel(), weights = values.ravel(), minlength = x.size)
+
+    return x + sums.reshape(x.shape).astype(x.dtype)
+
 
 #-----------------------------------------------------------------------------#
 #                                  RANDOM                                     #
@@ -440,6 +451,10 @@ def maximum_into(out, x, y):
 #-----------------------------------------------------------------------------#
 
 def to_numpy(x):
+    return np.asarray(x)
+
+def detach(x):
+    """ x as a plain backend array, without history: the same array when x is one already """
     return np.asarray(x)
 
 def tolist(x):

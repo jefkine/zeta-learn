@@ -5,6 +5,11 @@ import math as mt
 from ztlearn import backend as B
 
 
+def _sample_axes(predictions):
+    """ every axis but the first: the loss of a sample sums over them and the mean is over the samples """
+    return tuple(range(1, B.ndim(predictions)))
+
+
 class Objective(object):
 
     def clip_predictions(self, predictions, epsilon = 1e-15):
@@ -56,7 +61,7 @@ class MeanSquaredError:
             numpy.array: the output of MeanSquaredError Loss to prediction and targets
         """
 
-        return 0.5 * B.mean(B.sum(B.square(predictions - targets), axis = 1))
+        return 0.5 * B.mean(B.sum(B.square(predictions - targets), axis = _sample_axes(predictions)))
 
     def derivative(self, predictions, targets, np_type):
 
@@ -114,7 +119,7 @@ class HellingerDistance:
 
         root_difference = self.sqrt_difference(predictions, targets)
 
-        return B.mean(B.divide(B.sum(B.square(root_difference), axis = 1), HellingerDistance.SQRT_2))
+        return B.mean(B.divide(B.sum(B.square(root_difference), axis = _sample_axes(predictions)), HellingerDistance.SQRT_2))
 
     def derivative(self, predictions, targets, np_type):
 
@@ -255,7 +260,7 @@ class BinaryCrossEntropy(Objective):
                     -B.sum(
                         B.multiply(targets, B.log(clipped_predictions)) +
                         B.multiply((1 - targets), B.log(1 - clipped_predictions)),
-                        axis = 1
+                        axis = _sample_axes(predictions)
                     )
                 )
 
@@ -327,7 +332,8 @@ class CategoricalCrossEntropy(Objective):
 
         clipped_predictions, _ = super(CategoricalCrossEntropy, self).clip_predictions(predictions)
 
-        return B.mean(-B.sum(B.multiply(targets, B.log(clipped_predictions)), axis = 1))
+        # the sum is over every axis but the batch: the mean over the batch then matches derivative, which divides by the batch size
+        return B.mean(-B.sum(B.multiply(targets, B.log(clipped_predictions)), axis = _sample_axes(predictions)))
 
     def derivative(self, predictions, targets, np_type):
 
@@ -392,7 +398,7 @@ class KLDivergence(Objective):
         targets     = super(KLDivergence, self).add_fuzz_factor(targets)
         predictions = super(KLDivergence, self).add_fuzz_factor(predictions)
 
-        return B.mean(B.sum(B.multiply(targets, B.log(B.divide(targets, predictions))), axis = 1))
+        return B.mean(B.sum(B.multiply(targets, B.log(B.divide(targets, predictions))), axis = _sample_axes(predictions)))
 
     def derivative(self, predictions, targets, np_type):
 
@@ -466,7 +472,7 @@ class HuberLoss(Objective):
 
         return B.mean(B.sum(B.where(abs_error < delta,
                                                           0.5 * (B.square(error)),
-                                                          delta * abs_error - 0.5 * (mt.pow(delta, 2))), axis = 1))
+                                                          delta * abs_error - 0.5 * (mt.pow(delta, 2))), axis = _sample_axes(predictions)))
 
     def derivative(self, predictions, targets, np_type, delta = 1.):
 

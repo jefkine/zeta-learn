@@ -119,6 +119,6 @@ class Layer(ABC):
     def forward(self, inputs, training = False):
         raise NotImplementedError
 
-    @abstractmethod
     def backward(self, grad):
-        raise NotImplementedError
+        raise NotImplementedError('layer {} ({}) has no hand-written backward pass: choose the auto differentiation mode '
+                                  '(ZTLEARN_DIFF=auto or backend.set_differentiation("auto")) to train it'.format(self.name, type(self).__name__))

@@ -123,7 +123,7 @@ Linear algebra
 Shape and indexing
 ~~~~~~~~~~~~~~~~~~
 
-``index_update(x, indices, values)`` returns a copy of ``x`` with ``x[indices] = values``; it replaces writes of the form ``x[indices] = values``.
+``index_update(x, indices, values)`` returns a copy of ``x`` with ``x[indices] = values``; it replaces writes of the form ``x[indices] = values``. ``index_add(x, indices, values)`` returns a copy of ``x`` in which ``values`` are added at ``x[indices]``; an index that is repeated accumulates, which ``x[indices] += values`` does not do.
 
 
 .. code-block:: text
@@ -141,6 +141,7 @@ Shape and indexing
     take(x, indices, axis=None)
     nonzero(x)
     index_update(x, indices, values)
+    index_add(x, indices, values)
 
 
 Random
@@ -208,12 +209,13 @@ Image layout is ``(N, C, H, W)``; ``strides`` and ``pool_size`` are ``(height, w
 Conversion and information
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``floatx()`` is ``'float32'`` in a fresh process; ``set_floatx`` accepts ``'float32'`` and ``'float64'`` and raises ``ValueError`` otherwise. Call ``set_floatx`` before building a model: parameters and initializers are created in ``floatx()``, and the trainer converts every batch to it. Mixing float types is not supported. ``sqrt``, ``exp``, ``log``, ``square``, ``abs``, ``tanh`` and ``sign`` return a Python ``float`` when given a Python ``int`` or ``float``, and keep the dtype of an array. ``shape`` returns a tuple of Python ints and ``dtype`` the dtype name. ``array_str`` formats an array with a float format string.
+``floatx()`` is ``'float32'`` in a fresh process; ``set_floatx`` accepts ``'float32'`` and ``'float64'`` and raises ``ValueError`` otherwise. Call ``set_floatx`` before building a model: parameters and initializers are created in ``floatx()``, and the trainer converts every batch to it. Mixing float types is not supported. ``sqrt``, ``exp``, ``log``, ``square``, ``abs``, ``tanh`` and ``sign`` return a Python ``float`` when given a Python ``int`` or ``float``, and keep the dtype of an array. ``shape`` returns a tuple of Python ints and ``dtype`` the dtype name. ``array_str`` formats an array with a float format string. ``detach(x)`` returns ``x`` as a plain backend array; given a traced value in ``auto`` mode it returns the plain value, so state that must not carry history (the running statistics of batch normalisation) is kept through it.
 
 
 .. code-block:: text
 
     to_numpy(x)
+    detach(x)
     tolist(x)
     array_str(x, float_format='{0:.4f}')
     astype(x, dtype)

@@ -56,6 +56,15 @@ generator: call ``backend.seed(n)`` for repeatable runs; ``np.random.seed`` has 
   for p in model.parameters():
       print(p.name, p.value.shape)   # dense_1/weights (8, 64) ...
 
+Automatic differentiation
+-------------------------
+
+Gradients come from each layer's hand-written ``backward`` (``manual``, the default) or from a
+reverse-mode tape over the forward pass (``auto``). Choose with ``ZTLEARN_DIFF=auto`` in the
+environment or ``backend.set_differentiation('auto')`` before building a model. In ``auto`` mode
+a custom layer needs only ``build``, ``forward`` and ``parameters``; in ``manual`` mode it
+raises ``NotImplementedError`` when trained. See ``docs/source/differentiation.rst``.
+
 Saving and loading (version 2.0)
 --------------------------------
 ``model.save_weights(path)`` writes the parameters and the layer buffers (such as the running statistics of
