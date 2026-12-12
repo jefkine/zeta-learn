@@ -573,5 +573,6 @@ class ActivationFunction:
     def forward(self, input_signal):
         return self.activation_func.activation(input_signal) # returns tuples
 
-    def backward(self, input_signal):
+    def backward(self, input_signal, epoch_num = None, batch_num = None, batch_size = None):
+        # epoch_num, batch_num and batch_size are accepted for a uniform layer interface but are not used by any activation yet
         return self.activation_func.derivative(input_signal)
