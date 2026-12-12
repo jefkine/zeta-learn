@@ -1,6 +1,9 @@
 # -*- coding: utf-8 -*-
 
+import os
+
 from .trainer import Trainer
+from ztlearn import backend as B
 from ztlearn.objectives import ObjectiveFunction
 from ztlearn.optimizers import OptimizationFunction
 from ztlearn.utils import print_pad
@@ -136,3 +139,186 @@ class Sequential(Trainer):
         for layer in reversed(self.layers):
             grad = layer.backward(grad)
         return grad
+
+
+    # ------------------------------------------------------------------ save and load
+
+    _FORMAT_KEY     = '__ztlearn__/format'
+    _FORMAT_VERSION = 1
+    _OPT_CLASS_KEY  = '__optimizer__/class'
+    _OPT_PREFIX     = '__optimizer__/'
+
+    def buffer_arrays(self):
+        """ layer buffers that are set, keyed '<layer.name>/<buffer name>' """
+
+        return {'{}/{}'.format(layer.name, short_name): array
+                for layer in self.layers for short_name, array in layer.buffers().items() if array is not None}
+
+    def save_weights(self, path, optimizer = False):
+        """
+        Write every parameter value and every set layer buffer to one .npz file ('.npz' is appended
+        when the path lacks it) and return the path written. With optimizer = True the optimizer's
+        state is written too (the model must be compiled). The model is not changed.
+        """
+
+        if optimizer:
+            self.require_compiled('save_weights(optimizer = True)')
+
+        parameters = self.parameters()
+        if not self.layers or not parameters:
+            raise ValueError('save_weights: the model has no parameters to save')
+
+        names      = [parameter.name for parameter in parameters]
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        if duplicates:
+            raise ValueError('save_weights: parameter names must be unique, duplicated: {}'.format(', '.join(duplicates)))
+
+        arrays = {self._FORMAT_KEY: B.asarray(self._FORMAT_VERSION, dtype = 'int64')}
+        for parameter in parameters:
+            arrays[parameter.name] = parameter.value
+        arrays.update(self.buffer_arrays())
+
+        for key in arrays:
+            if key != self._FORMAT_KEY and key.startswith('__'):
+                raise ValueError('save_weights: the name {!r} starts with "__", which is reserved'.format(key))
+
+        if optimizer:
+            state = self.optimizer.state_dict()
+            arrays[self._OPT_CLASS_KEY] = B.asarray(state['optimizer'])
+            for name, entry in state['parameters'].items():
+                arrays['{}{}/t'.format(self._OPT_PREFIX, name)] = B.asarray(entry['t'], dtype = 'int64')
+                for state_name, array in entry['state'].items():
+                    arrays['{}{}/{}'.format(self._OPT_PREFIX, name, state_name)] = array
+
+        path = os.fspath(path)
+        if not path.endswith('.npz'):
+            path = path + '.npz'
+
+        B.save_arrays(path, arrays)
+
+        return path
+
+    @staticmethod
+    def _is_numeric(array):
+        return B.dtype(array).startswith(('float', 'int', 'uint', 'bool'))
+
+    def _read_optimizer_state(self, path, arrays):
+        """ the state dict held by a weight file, checked against the model's optimizer and parameters """
+
+        if self._OPT_CLASS_KEY not in arrays:
+            raise ValueError('load_weights: {!r} has no optimizer state (key {!r} is missing)'.format(path, self._OPT_CLASS_KEY))
+
+        class_array = arrays[self._OPT_CLASS_KEY]
+        if not B.dtype(class_array).startswith('str') or B.ndim(class_array) != 0:
+            raise ValueError('load_weights: {!r}: {!r} must be a string'.format(path, self._OPT_CLASS_KEY))
+
+        class_name = str(B.tolist(class_array))
+        if class_name != self.optimizer.optimization_name:
+            raise ValueError('load_weights: {!r} holds state of the optimizer {!r}, the model uses {!r}'.format(
+                              path, class_name, self.optimizer.optimization_name))
+
+        shapes  = {parameter.name: B.shape(parameter.value) for parameter in self.parameters()}
+        stepped = {}
+        for key, array in arrays.items():
+            if not key.startswith(self._OPT_PREFIX) or key == self._OPT_CLASS_KEY:
+                continue
+
+            if not self._is_numeric(array):
+                raise ValueError('load_weights: {!r}: array {!r} is not numeric'.format(path, key))
+
+            name, _, field = key[len(self._OPT_PREFIX):].rpartition('/')
+            if name not in shapes:
+                raise ValueError('load_weights: {!r}: optimizer state {!r} belongs to no parameter of the model'.format(path, key))
+
+            entry = stepped.setdefault(name, {'t': None, 'state': {}})
+            if field == 't':
+                if B.ndim(array) != 0 or not B.dtype(array).startswith(('int', 'uint')):
+                    raise ValueError('load_weights: {!r}: step count {!r} must be an integer scalar'.format(path, key))
+                entry['t'] = int(B.tolist(array))
+            else:
+                if B.shape(array) != shapes[name]:
+                    raise ValueError('load_weights: {!r}: optimizer state {!r} has shape {} but parameter {!r} has shape {}'.format(
+                                      path, key, B.shape(array), name, shapes[name]))
+                entry['state'][field] = B.astype(array, B.dtype(self._parameter_named(name).value))
+
+        for name, entry in stepped.items():
+            if entry['t'] is None:
+                raise ValueError('load_weights: {!r}: optimizer state of {!r} has no step count'.format(path, name))
+
+        state = {'optimizer': class_name, 'parameters': stepped}
+        self.optimizer.check_state_dict(state)
+
+        return state
+
+    def _parameter_named(self, name):
+        return next(parameter for parameter in self.parameters() if parameter.name == name)
+
+    def load_weights(self, path, optimizer = False):
+        """
+        Read a file written by save_weights into this model (same architecture). Names, shapes and
+        types are all checked before anything is changed; any mismatch raises ValueError. Parameter
+        values are converted to the dtype of the model's parameters. With optimizer = True the
+        optimizer state of the file replaces the model's (the model must be compiled).
+        """
+
+        if optimizer:
+            self.require_compiled('load_weights(optimizer = True)')
+
+        path   = os.fspath(path)
+        arrays = B.load_arrays(path)
+
+        if self._FORMAT_KEY not in arrays:
+            raise ValueError('load_weights: {!r} is not a ztlearn weight file (key {!r} is missing)'.format(path, self._FORMAT_KEY))
+
+        marker = arrays[self._FORMAT_KEY]
+        if not B.dtype(marker).startswith(('int', 'uint')) or B.size(marker) != 1 or int(B.tolist(marker)) != self._FORMAT_VERSION:
+            raise ValueError('load_weights: {!r} has format {!r} ({!r}), expected {}'.format(
+                              path, B.tolist(marker), self._FORMAT_KEY, self._FORMAT_VERSION))
+
+        parameters   = self.parameters()
+        model_names  = [parameter.name for parameter in parameters]
+        buffer_slots = {'{}/{}'.format(layer.name, short_name): (layer, short_name, array)
+                        for layer in self.layers for short_name, array in layer.buffers().items()}
+
+        weights = {key: array for key, array in arrays.items() if key != self._FORMAT_KEY and not key.startswith(self._OPT_PREFIX)}
+        for key, array in weights.items():
+            if key not in model_names and key not in buffer_slots:
+                raise ValueError('load_weights: {!r}: {!r} is not a parameter or buffer of this model'.format(path, key))
+            if not self._is_numeric(array):
+                raise ValueError('load_weights: {!r}: array {!r} is not numeric'.format(path, key))
+
+        for name in model_names:
+            if name not in weights:
+                raise ValueError('load_weights: {!r} has no value for parameter {!r}'.format(path, name))
+
+        for parameter in parameters:
+            if B.shape(weights[parameter.name]) != B.shape(parameter.value):
+                raise ValueError('load_weights: {!r}: parameter {!r} has shape {} in the file but {} in the model'.format(
+                                  path, parameter.name, B.shape(weights[parameter.name]), B.shape(parameter.value)))
+
+        for key, (layer, short_name, current) in buffer_slots.items():
+            if key in weights and current is not None and B.shape(weights[key]) != B.shape(current):
+                raise ValueError('load_weights: {!r}: buffer {!r} has shape {} in the file but {} in the model'.format(
+                                  path, key, B.shape(weights[key]), B.shape(current)))
+
+        state = self._read_optimizer_state(path, arrays) if optimizer else None
+
+        # everything is checked: change the model
+        for parameter in parameters:
+            parameter.value = B.astype(weights[parameter.name], B.dtype(parameter.value))
+
+        for layer in self.layers:
+            if not layer.buffers():
+                continue
+
+            layer_parameters = layer.parameters()
+            float_type       = B.dtype(layer_parameters[0].value) if layer_parameters else B.floatx()
+            mapping          = {}
+            for short_name in layer.buffers():
+                key = '{}/{}'.format(layer.name, short_name)
+                if key in weights:
+                    mapping[short_name] = B.astype(weights[key], float_type)
+            layer.load_buffers(mapping)
+
+        if state is not None:
+            self.optimizer.load_state_dict(state)

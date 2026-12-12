@@ -88,7 +88,7 @@ class Optimizer(object):
 
             value  = B.asarray(p.value)
             record = self.parameter_states.get(p.name)
-            if record is None or any(B.shape(a) != B.shape(value) or B.dtype(a) != B.dtype(value) for a in list(record['state'].values()) + record['scratch']):
+            if record is None or len(record['scratch']) != self.num_scratch or any(B.shape(a) != B.shape(value) or B.dtype(a) != B.dtype(value) for a in list(record['state'].values()) + record['scratch']):
                 record = {'t'       : 0 if record is None else record['t'],
                           'state'   : {name: B.zeros_like(value) for name in self.state_names},
                           'scratch' : [B.zeros_like(value) for _ in range(self.num_scratch)]}
@@ -96,6 +96,58 @@ class Optimizer(object):
 
             record['t'] = record['t'] + 1
             p.value = self.update_rule(value, B.asarray(p.grad), record['state'], record['scratch'], record['t'], lr)
+
+    def state_dict(self):
+        """ copies, as numpy arrays, of the per-parameter state and step counts: {'optimizer': name, 'parameters': {...}} """
+
+        parameters = {}
+        for name, record in self.parameter_states.items():
+            parameters[name] = {'t'    : int(record['t']),
+                                'state': {key: B.to_numpy(B.copy(array)) for key, array in record['state'].items()}}
+
+        return {'optimizer': self.optimization_name, 'parameters': parameters}
+
+    def check_state_dict(self, state):
+        """ raise ValueError when state is not a state_dict of this optimizer class; changes nothing """
+
+        if not isinstance(state, dict) or 'optimizer' not in state or not isinstance(state.get('parameters'), dict):
+            raise ValueError("optimizer state must be a dict with the keys 'optimizer' and 'parameters'")
+
+        if state['optimizer'] != self.optimization_name:
+            raise ValueError('optimizer state is of {!r} but this optimizer is {!r}'.format(state['optimizer'], self.optimization_name))
+
+        for name, entry in state['parameters'].items():
+            if not isinstance(entry, dict) or 't' not in entry or not isinstance(entry.get('state'), dict):
+                raise ValueError("optimizer state of {!r} must be a dict with the keys 't' and 'state'".format(name))
+
+            t = entry['t']
+            if isinstance(t, bool) or not isinstance(t, numbers.Integral) or t < 0:
+                raise ValueError('optimizer state of {!r}: t must be an int >= 0, got {!r}'.format(name, t))
+
+            if set(entry['state']) != set(self.state_names):
+                raise ValueError('optimizer state of {!r}: state names are {}, expected {}'.format(
+                                  name, sorted(entry['state']), sorted(self.state_names)))
+
+    def load_state_dict(self, state):
+        """
+        Replace all per-parameter state and step counts with copies of those in state (a state_dict
+        of the same optimizer class). Raises ValueError, changing nothing, when state does not fit.
+        Hyperparameters are not touched.
+        """
+
+        self.check_state_dict(state)
+
+        loaded = {}
+        for name, entry in state['parameters'].items():
+            arrays = {key: B.copy(B.asarray(array)) for key, array in entry['state'].items()}
+            first  = next(iter(arrays.values()), None)
+
+            # work arrays are shaped like the state; an optimizer without state gets them on its next step
+            loaded[name] = {'t'      : int(entry['t']),
+                            'state'  : arrays,
+                            'scratch': [B.zeros_like(first) for _ in range(self.num_scratch)] if first is not None else []}
+
+        self.parameter_states = loaded
 
 
 class GD:

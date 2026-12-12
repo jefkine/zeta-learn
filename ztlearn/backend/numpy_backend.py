@@ -10,6 +10,7 @@ builtins are reached as ``_py.<name>``.
 """
 
 import builtins as _py
+import zipfile as _zipfile
 import numpy   as np
 
 from .windows import get_pad
@@ -46,7 +47,10 @@ __all__ = [
     'avg_pool2d_backward', 'embedding_lookup', 'embedding_backward', 'im2col', 'col2im', 'get_pad', 'get_window_dims',
 
     # conversion and information
-    'to_numpy', 'tolist', 'array_str', 'astype', 'copy', 'floatx', 'set_floatx', 'shape', 'dtype', 'ndim', 'size'
+    'to_numpy', 'tolist', 'array_str', 'astype', 'copy', 'floatx', 'set_floatx', 'shape', 'dtype', 'ndim', 'size',
+
+    # files
+    'save_arrays', 'load_arrays'
 
 ]
 
@@ -462,6 +466,35 @@ def ndim(x):
 
 def size(x):
     return int(np.size(x))
+
+
+#-----------------------------------------------------------------------------#
+#                                    FILES                                    #
+#-----------------------------------------------------------------------------#
+
+def save_arrays(path, arrays):
+    """ write a dict of str -> array (numeric or string) as one uncompressed .npz archive at exactly path """
+    converted = {}
+    for key, value in arrays.items():
+        array = np.asarray(to_numpy(value))
+        if array.dtype.kind not in 'biufU':
+            raise ValueError('save_arrays: array {!r} has dtype {}; only numeric and string arrays can be saved'.format(key, array.dtype))
+        converted[str(key)] = array
+
+    with open(path, 'wb') as handle:
+        np.savez(handle, **converted)
+
+def load_arrays(path):
+    """ read an .npz archive into a dict of str -> array. never unpickles; object arrays raise ValueError """
+    try:
+        with np.load(path, allow_pickle = False) as archive:
+            if not hasattr(archive, 'files'):
+                raise ValueError('not an .npz archive')
+            return {key: archive[key] for key in archive.files}
+    except FileNotFoundError:
+        raise
+    except (ValueError, OSError, EOFError, KeyError, _zipfile.BadZipFile) as error:
+        raise ValueError('load_arrays: {!r} is not a readable .npz archive of numeric or string arrays ({})'.format(str(path), error))
 
 
 #-----------------------------------------------------------------------------#

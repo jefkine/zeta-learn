@@ -226,6 +226,19 @@ Conversion and information
     size(x)
 
 
+Files
+~~~~~
+
+``save_arrays`` writes a dict of numeric and string arrays to one uncompressed ``.npz`` archive at exactly
+the given path. ``load_arrays`` reads such an archive back; it never unpickles, and raises ``ValueError``
+for an object array or a file that is not an archive, and ``FileNotFoundError`` for a missing file.
+
+.. code-block:: text
+
+    save_arrays(path, arrays)
+    load_arrays(path)
+
+
 Dtype preservation
 ------------------
 
@@ -247,3 +260,23 @@ Rules for code outside the backend
    methods and other attributes (``.sum()``, ``.reshape()``, ``.T``, ``.astype()``, ``.copy()``,
    ``.dtype``) are not used; the ``B`` function is.
 5. Hyperparameters are Python floats, never numpy scalars.
+
+
+Saving and loading
+------------------
+
+``Sequential.save_weights(path, optimizer=False)`` writes every parameter value and every layer buffer
+(state that ``forward`` needs outside its parameters, such as the running statistics of
+``BatchNormalization``, read with ``layer.buffers()`` and set with ``layer.load_buffers``) to one ``.npz``
+file and returns the path written (``.npz`` is appended when missing). ``load_weights(path, optimizer=False)``
+reads it into a model of the same architecture; names and shapes are checked first and ``ValueError`` is
+raised, leaving the model unchanged, on any mismatch. Values are converted to the dtype of the model's
+parameters. With ``optimizer=True`` the optimizer's state is saved and restored too (``Optimizer.state_dict()``
+and ``Optimizer.load_state_dict(state)``), so that training continues exactly where it stopped. The model
+must be compiled for that. The architecture, loss and hyperparameters are not saved. Files hold plain
+arrays and are read with ``allow_pickle=False``.
+
+.. code-block:: python
+
+    path = model.save_weights('run1', optimizer = True)    # 'run1.npz'
+    other.load_weights(path, optimizer = True)

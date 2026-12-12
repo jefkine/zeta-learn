@@ -1,0 +1,10 @@
+# acceptance-lock task=REFAC-005
+# approved-by: jefkine <jefkine@gmail.com>
+# approved-at: 2026-12-12T14:05:11+00:00
+# git-sha: ac4c41e
+352c5c6242ef12de6b8111b38a9f7af131548c3b595c39b82b7ca8e4441c8995  docs/specifications/REFAC-005.md
+6b71b32fa45a433b5524728913f953cf59e3de3cb88af908e93a258a20ec7730  tests/acceptance/REFAC-005/conftest.py
+3d6ead9cc9ded3957d68c8991d1a29855d257b5d4f4ef8a7d12599b94dee8576  tests/acceptance/REFAC-005/r5common.py
+cfb1a73d7937f6058cc9ecad2a565a8a841b807d918bf9ea8279ae6e1c6dc5d6  tests/acceptance/REFAC-005/test_backend_and_repo.py
+b1666be2fd8b6c7bf4b2d69959af88791e80f73db8fad9fcc18c365e7a80b007  tests/acceptance/REFAC-005/test_model_files.py
+b7eee682d927194799f6e575247e64a49fb553fa15e51b68e4140f5e6c4562f7  tests/acceptance/REFAC-005/test_optimizer_state.py
