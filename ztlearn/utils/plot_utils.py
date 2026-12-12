@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 import time
+import matplotlib
 import matplotlib.pyplot as plt
 
 SMALL_FONT = 10
@@ -64,7 +65,8 @@ def plotter(x,
 
     if plot_type == 'scatter':
         if cmap_name is not None:
-            plot_dict.update(cmap = plt.cm.get_cmap(cmap_name, cmap_number))
+            cmap = matplotlib.colormaps[cmap_name]
+            plot_dict.update(cmap = cmap if cmap_number is None else cmap.resampled(cmap_number))
             plot = ax.scatter(x[:, 0], x[:, 1], **plot_dict)
             fig.colorbar(plot, ax = ax)
         else:
