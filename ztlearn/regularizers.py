@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
+from ztlearn import backend as B
 
-# Note: careful as np.multiply does an elementwise multiply on numpy arrays
+# Note: careful as B.multiply does an elementwise multiply on numpy arrays
 #       asterisk (*) does the same but will perfom matrix multiplication on mat (numpy matrices)
 
 class L1Regularization:
@@ -29,13 +29,13 @@ class L1Regularization:
     """
 
     def __init__(self, _lambda, **kwargs):
-        self._lambda = _lambda
+        self._lambda = float(_lambda)
 
     def regulate(self, weights):
-        return np.multiply(self._lambda, np.linalg.norm(weights))
+        return B.multiply(self._lambda, B.linalg_norm(weights))
 
     def derivative(self, weights):
-        return np.multiply(self._lambda, np.sign(weights))
+        return B.multiply(self._lambda, B.sign(weights))
 
     @property
     def regulation_name(self):
@@ -66,13 +66,13 @@ class L2Regularization:
     """
 
     def __init__(self, _lambda, **kwargs):
-        self._lambda = _lambda
+        self._lambda = float(_lambda)
 
     def regulate(self, weights):
-        return np.multiply(self._lambda, (0.5 * weights.T.dot(weights)))
+        return B.multiply(self._lambda, (0.5 * B.matmul(B.transpose(weights), weights)))
 
     def derivative(self, weights):
-        return np.multiply(self._lambda, weights)
+        return B.multiply(self._lambda, weights)
 
     @property
     def regulation_name(self):
@@ -97,14 +97,14 @@ class ElasticNetRegularization:
     """
 
     def __init__(self, _lambda, l1_ratio):
-        self._lambda  = _lambda
-        self.l1_ratio = l1_ratio
+        self._lambda  = float(_lambda)
+        self.l1_ratio = float(l1_ratio)
 
     def regulate(self, weights):
-        return np.multiply(self._lambda, (((self.l1_ratio * 0.5) * weights.T.dot(weights)) + ((1 - self.l1_ratio) * np.linalg.norm(weights))))
+        return B.multiply(self._lambda, (((self.l1_ratio * 0.5) * B.matmul(B.transpose(weights), weights)) + ((1 - self.l1_ratio) * B.linalg_norm(weights))))
 
     def derivative(self, weights):
-        return np.multiply(self._lambda, (((self.l1_ratio * 0.5) * weights) + ((1 - self.l1_ratio) *  np.sign(weights))))
+        return B.multiply(self._lambda, (((self.l1_ratio * 0.5) * weights) + ((1 - self.l1_ratio) *  B.sign(weights))))
 
     @property
     def regulation_name(self):

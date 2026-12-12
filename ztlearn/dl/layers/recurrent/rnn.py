@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
-
+from ztlearn import backend as B
 from ..base import Layer
 from ztlearn.activations import ActivationFunction as activate
 
@@ -57,55 +56,73 @@ class RNN(Layer):
         self.add_parameter('W_output', self.initial_weights((input_dim, self.h_units)))
         self.add_parameter('W_recur',  self.initial_weights((self.h_units, self.h_units)))
 
-        self.add_parameter('b_input',  np.zeros((self.h_units,)))
-        self.add_parameter('b_output', np.zeros((input_dim,)))
+        self.add_parameter('b_input',  B.zeros((self.h_units,)))
+        self.add_parameter('b_output', B.zeros((input_dim,)))
 
     def forward(self, inputs, training = False):
         self.inputs = inputs
         batch_size, time_steps, input_dim = inputs.shape
 
-        self.state_inputs  = np.zeros((batch_size, time_steps, self.h_units))
-        self.states        = np.zeros((batch_size, time_steps + 1, self.h_units)) # states[:, t + 1] is h_t, states[:, 0] is the zero initial state
-        self.state_outputs = np.zeros((batch_size, time_steps, input_dim))
+        act = activate(self.activation or 'tanh')
+
+        h_prev        = B.zeros((batch_size, self.h_units)) # zero initial state
+        states        = [h_prev]
+        state_inputs  = []
+        state_outputs = []
 
         for t in range(time_steps):
-            self.state_inputs[:, t]  = inputs[:, t] @ self.W_input.value.T + self.states[:, t] @ self.W_recur.value.T + self.b_input.value
-            self.states[:, t + 1]    = activate(self.activation or 'tanh').forward(self.state_inputs[:, t])
-            self.state_outputs[:, t] = self.states[:, t + 1] @ self.W_output.value.T + self.b_output.value
+            state_input = inputs[:, t] @ B.transpose(self.W_input.value) + h_prev @ B.transpose(self.W_recur.value) + self.b_input.value
+            h_prev      = act.forward(state_input)
+
+            state_inputs.append(state_input)
+            states.append(h_prev)
+            state_outputs.append(h_prev @ B.transpose(self.W_output.value) + self.b_output.value)
+
+        self.state_inputs  = B.stack(state_inputs, axis = 1)
+        self.states        = B.stack(states, axis = 1) # states[:, t + 1] is h_t, states[:, 0] is the zero initial state
+        self.state_outputs = B.stack(state_outputs, axis = 1)
 
         return self.state_outputs
 
     def backward(self, grad):
         _, time_steps, _ = grad.shape
-        next_grad        = np.zeros(self.inputs.shape)
         act              = activate(self.activation or 'tanh')
+        contributions    = [[] for _ in range(time_steps)] # gradient pieces for each input step, in order of arrival
 
         if self.trainable:
-            dW_input  = np.zeros_like(self.W_input.value)
-            dW_recur  = np.zeros_like(self.W_recur.value)
-            dW_output = np.zeros_like(self.W_output.value)
+            dW_input  = B.zeros_like(self.W_input.value)
+            dW_recur  = B.zeros_like(self.W_recur.value)
+            dW_output = B.zeros_like(self.W_output.value)
 
-            db_input  = np.zeros_like(self.b_input.value)
-            db_output = np.zeros_like(self.b_output.value)
+            db_input  = B.zeros_like(self.b_input.value)
+            db_output = B.zeros_like(self.b_output.value)
 
-        for t in np.arange(time_steps)[::-1]: # reversed
+        for t in range(time_steps - 1, -1, -1): # reversed
             if self.trainable:
-                dW_output += grad[:, t].T @ self.states[:, t + 1]
-                db_output += np.sum(grad[:, t], axis = 0)
+                dW_output = dW_output + B.transpose(grad[:, t]) @ self.states[:, t + 1]
+                db_output = db_output + B.sum(grad[:, t], axis = 0)
 
             dstate = act.backward(self.state_inputs[:, t], grad[:, t] @ self.W_output.value)
 
-            for tt in np.arange(max(0, t - self.bptt_truncate), t + 1)[::-1]: # reversed
+            for tt in range(t, max(0, t - self.bptt_truncate) - 1, -1): # reversed
                 if self.trainable:
-                    dW_input += dstate.T @ self.inputs[:, tt]
-                    dW_recur += dstate.T @ self.states[:, tt]
-                    db_input += np.sum(dstate, axis = 0)
+                    dW_input = dW_input + B.transpose(dstate) @ self.inputs[:, tt]
+                    dW_recur = dW_recur + B.transpose(dstate) @ self.states[:, tt]
+                    db_input = db_input + B.sum(dstate, axis = 0)
 
-                next_grad[:, tt] += dstate @ self.W_input.value
+                contributions[tt].append(dstate @ self.W_input.value)
 
                 if tt == 0:
                     break
                 dstate = act.backward(self.state_inputs[:, tt - 1], dstate @ self.W_recur.value)
+
+        step_grads = []
+        for pieces in contributions:
+            total = B.zeros_like(self.inputs[:, 0])
+            for piece in pieces:
+                total = total + piece
+            step_grads.append(total)
+        next_grad = B.stack(step_grads, axis = 1)
 
         if self.trainable:
             self.W_input.grad  = dW_input

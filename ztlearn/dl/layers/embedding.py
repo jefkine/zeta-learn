@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
-
 from .base import Layer
+from ztlearn import backend as B
 
 
 class Embedding(Layer):
@@ -38,17 +37,14 @@ class Embedding(Layer):
 
     # inputs should be gotten from sentences_tokens = get_sentence_tokens(text_input)
     def forward(self, inputs, training = False):
-        self.inputs = np.asarray(inputs).astype(int) # tokenized inputs
+        self.inputs = B.asarray(inputs, dtype = 'int64') # tokenized inputs
 
-        return self.weights.value[self.inputs]
+        return B.embedding_lookup(self.weights.value, self.inputs)
 
     def backward(self, grad):
         if self.trainable:
-            dweights = np.zeros_like(self.weights.value)
-
             # a row used several times receives the sum of its gradients
-            np.add.at(dweights, self.inputs.reshape(-1), grad.reshape(-1, self.output_dim))
-            self.weights.grad = dweights
+            self.weights.grad = B.embedding_backward(grad, self.inputs, self.input_dim)
 
         # the inputs are indices: there is no gradient to pass on
-        return np.zeros(self.inputs.shape)
+        return B.zeros(B.shape(self.inputs))

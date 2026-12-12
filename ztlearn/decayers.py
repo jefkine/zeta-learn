@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
+import math
 
 
 class Decay(object):
@@ -14,7 +14,7 @@ class Decay(object):
 
     @property
     def clip_lr(self):
-        return np.clip(self.lr, self.min_lr, self.max_lr)
+        return float(min(max(self.lr, self.min_lr), self.max_lr))
 
 
 class InverseTimeDecay(Decay):
@@ -42,7 +42,7 @@ class StepDecay(Decay):
 
     @property
     def decompose(self):
-        self.lr *= np.power(self.decay, ((1 + self.epoch) // self.step_size))
+        self.lr *= float(self.decay) ** ((1 + self.epoch) // self.step_size)
 
         return super(StepDecay, self).clip_lr
 
@@ -58,7 +58,7 @@ class ExponetialDecay(Decay):
 
     @property
     def decompose(self):
-        self.lr *= np.power(self.decay, self.epoch)
+        self.lr *= float(self.decay) ** self.epoch
 
         return super(ExponetialDecay, self).clip_lr
 
@@ -74,7 +74,7 @@ class NaturalExponentialDecay(Decay):
 
     @property
     def decompose(self):
-        self.lr *= np.exp(-self.decay * self.epoch)
+        self.lr *= math.exp(-self.decay * self.epoch)
 
         return super(NaturalExponentialDecay, self).clip_lr
 
@@ -102,7 +102,7 @@ class DecayFunction:
                        decay     = 1e-6,
                        epoch     = 1,
                        min_lr    = 0.,
-                       max_lr    = np.inf,
+                       max_lr    = float('inf'),
                        step_size = 10.0):
 
         if name not in self._functions.keys():

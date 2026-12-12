@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
-
+from ztlearn import backend as B
 from ztlearn.parameter import Parameter
 from ztlearn.utils import LogIfBusy
 from ztlearn.utils import computebar
@@ -31,29 +30,29 @@ class Regression(object):
     @LogIfBusy
     def fit(self, inputs, targets, verbose = False):
         fit_stats    = {"train_loss": [], "train_acc": [], "valid_loss": [], "valid_acc": []}
-        inputs       = np.column_stack((np.ones(inputs.shape[0]), inputs))
+        inputs       = B.column_stack((B.ones((inputs.shape[0],)), inputs))
         self.weights = Parameter(self.init_method.initialize_weights((inputs.shape[1], )), 'regression/weights')
         self.optimizer.parameter_states = {} # fresh optimizer state for fresh weights
 
         for i in range(self.epochs):
-            predictions = inputs.dot(self.weights.value)
-            mse         = np.sum(
-                             (
+            predictions = inputs @ self.weights.value
+            mse         = B.sum(B.asarray(
+                             [
                                 self.loss.forward(
-                                     np.expand_dims(predictions, axis = 1),
-                                     np.expand_dims(targets, axis = 1)
+                                     B.expand_dims(predictions, axis = 1),
+                                     B.expand_dims(targets, axis = 1)
                                 ),
                                 self.regularization.regulate(self.weights.value)
-                             )
-                          )
+                             ]
+                          ))
             acc         = self.loss.accuracy(predictions, targets)
 
-            fit_stats["train_loss"].append(np.mean(mse))
-            fit_stats["train_acc"].append(np.mean(acc))
+            fit_stats["train_loss"].append(B.mean(mse))
+            fit_stats["train_acc"].append(B.mean(acc))
 
             # objective gradient carries the 1 / N of the mean loss
-            cost_gradient     = self.loss.backward(np.expand_dims(predictions, axis = 1), np.expand_dims(targets, axis = 1))[:, 0]
-            self.weights.grad = cost_gradient.dot(inputs) + self.regularization.derivative(self.weights.value)
+            cost_gradient     = self.loss.backward(B.expand_dims(predictions, axis = 1), B.expand_dims(targets, axis = 1))[:, 0]
+            self.weights.grad = cost_gradient @ inputs + self.regularization.derivative(self.weights.value)
             self.optimizer.step([self.weights], i)
 
             if verbose:
@@ -64,6 +63,6 @@ class Regression(object):
         return fit_stats
 
     def predict(self, inputs):
-        inputs = np.column_stack((np.ones(inputs.shape[0]), inputs))
+        inputs = B.column_stack((B.ones((inputs.shape[0],)), inputs))
 
-        return inputs.dot(self.weights.value)
+        return inputs @ self.weights.value

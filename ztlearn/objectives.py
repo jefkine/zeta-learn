@@ -1,25 +1,28 @@
 # -*- coding: utf-8 -*-
 
 import math as mt
-import numpy as np
+
+from ztlearn import backend as B
 
 
 class Objective(object):
 
-    def clip(self, predictions, epsilon = 1e-15):
-        clipped_predictions = np.clip(predictions, epsilon, 1 - epsilon)
-        clipped_divisor     = np.maximum(np.multiply(predictions, 1 - predictions), epsilon)
+    def clip_predictions(self, predictions, epsilon = 1e-15):
+        clipped_predictions = B.clip(predictions, epsilon, 1 - epsilon)
+        clipped_divisor     = B.maximum(B.multiply(predictions, 1 - predictions), epsilon)
 
         return clipped_predictions, clipped_divisor
 
+    clip = clip_predictions # the name used up to version 2.0.0
+
     def error(self, predictions, targets):
         error     = targets - predictions
-        abs_error = np.absolute(error)
+        abs_error = B.abs(error)
 
         return error, abs_error
 
     def add_fuzz_factor(self, np_array, epsilon = 1e-05):
-        return np.add(np_array, epsilon)
+        return B.add(np_array, epsilon)
 
     @property
     def objective_name(self):
@@ -53,7 +56,7 @@ class MeanSquaredError:
             numpy.array: the output of MeanSquaredError Loss to prediction and targets
         """
 
-        return 0.5 * np.mean(np.sum(np.square(predictions - targets), axis = 1))
+        return 0.5 * B.mean(B.sum(B.square(predictions - targets), axis = 1))
 
     def derivative(self, predictions, targets, np_type):
 
@@ -68,7 +71,7 @@ class MeanSquaredError:
             numpy.array: the output of MeanSquaredError Derivative to prediction and targets
         """
 
-        return np.true_divide(predictions - targets, predictions.shape[0])
+        return B.divide(predictions - targets, predictions.shape[0])
 
     def accuracy(self, predictions, targets, threshold = 0.5):
         return 0
@@ -91,10 +94,10 @@ class HellingerDistance:
             * [Wikipedia Article] https://en.wikipedia.org/wiki/Hellinger_distance
     """
 
-    SQRT_2 = np.sqrt(2)
+    SQRT_2 = mt.sqrt(2)
 
     def sqrt_difference(self, predictions, targets):
-        return np.sqrt(predictions) - np.sqrt(targets)
+        return B.sqrt(predictions) - B.sqrt(targets)
 
     def loss(self, predictions, targets, np_type):
 
@@ -111,7 +114,7 @@ class HellingerDistance:
 
         root_difference = self.sqrt_difference(predictions, targets)
 
-        return np.mean(np.true_divide(np.sum(np.square(root_difference), axis = 1), HellingerDistance.SQRT_2))
+        return B.mean(B.divide(B.sum(B.square(root_difference), axis = 1), HellingerDistance.SQRT_2))
 
     def derivative(self, predictions, targets, np_type):
 
@@ -128,8 +131,8 @@ class HellingerDistance:
 
         root_difference = self.sqrt_difference(predictions, targets)
 
-        return np.true_divide(root_difference,
-                              predictions.shape[0] * np.multiply(HellingerDistance.SQRT_2, np.sqrt(predictions)))
+        return B.divide(root_difference,
+                              predictions.shape[0] * B.multiply(HellingerDistance.SQRT_2, B.sqrt(predictions)))
 
 
     def accuracy(self, predictions, targets, threshold = 0.5):
@@ -166,12 +169,12 @@ class HingeLoss:
             numpy.array: the output of Hinge-Loss Loss to prediction and targets
         """
 
-        correct_class = predictions[np.arange(predictions.shape[0]), np.argmax(targets, axis = 1)]
-        margins       = np.maximum(0, predictions - correct_class[:, np.newaxis] + 1.0) # delta = 1.0
+        correct_class = predictions[B.arange(predictions.shape[0]), B.argmax(targets, axis = 1)]
+        margins       = B.maximum(0, predictions - correct_class[:, None] + 1.0) # delta = 1.0
 
-        margins[np.arange(predictions.shape[0]), np.argmax(targets, axis = 1)] = 0
+        margins = B.index_update(margins, (B.arange(predictions.shape[0]), B.argmax(targets, axis = 1)), 0)
 
-        return np.mean(np.sum(margins, axis = 1))
+        return B.mean(B.sum(margins, axis = 1))
 
     def derivative(self, predictions, targets, np_type):
 
@@ -186,16 +189,17 @@ class HingeLoss:
             numpy.array: the output of Hinge-Loss Derivative to prediction and targets
         """
 
-        correct_class = predictions[np.arange(predictions.shape[0]), np.argmax(targets, axis = 1)]
-        binary        = np.maximum(0, predictions - correct_class[:, np.newaxis] + 1.0) # delta = 1.0
+        correct_class = predictions[B.arange(predictions.shape[0]), B.argmax(targets, axis = 1)]
+        binary        = B.maximum(0, predictions - correct_class[:, None] + 1.0) # delta = 1.0
 
-        binary[binary > 0] = 1
-        binary[np.arange(predictions.shape[0]), np.argmax(targets, axis = 1)] = 0 # the correct class is not a margin
-        incorrect_class    = np.sum(binary, axis = 1)
+        binary          = B.where(binary > 0, 1.0, binary)
+        class_index     = (B.arange(predictions.shape[0]), B.argmax(targets, axis = 1))
+        binary          = B.index_update(binary, class_index, 0) # the correct class is not a margin
+        incorrect_class = B.sum(binary, axis = 1)
 
-        binary[np.arange(predictions.shape[0]), np.argmax(targets, axis = 1)] = -incorrect_class
+        binary = B.index_update(binary, class_index, -incorrect_class)
 
-        return np.true_divide(binary, predictions.shape[0])
+        return B.divide(binary, predictions.shape[0])
 
     def accuracy(self, predictions, targets, threshold = 0.5):
 
@@ -210,7 +214,7 @@ class HingeLoss:
             numpy.float32: the output of Hinge-Loss Accuracy Score
         """
 
-        return np.mean(np.argmax(predictions, axis = 1) == np.argmax(targets, axis = 1))
+        return B.mean(B.argmax(predictions, axis = 1) == B.argmax(targets, axis = 1))
 
     @property
     def objective_name(self):
@@ -245,12 +249,12 @@ class BinaryCrossEntropy(Objective):
             numpy.array: the output of BinaryCrossEntropy Loss to prediction and targets
         """
 
-        clipped_predictions, _ = super(BinaryCrossEntropy, self).clip(predictions)
+        clipped_predictions, _ = super(BinaryCrossEntropy, self).clip_predictions(predictions)
 
-        return  np.mean(
-                    -np.sum(
-                        np.multiply(targets, np.log(clipped_predictions)) +
-                        np.multiply((1 - targets), np.log(1 - clipped_predictions)),
+        return  B.mean(
+                    -B.sum(
+                        B.multiply(targets, B.log(clipped_predictions)) +
+                        B.multiply((1 - targets), B.log(1 - clipped_predictions)),
                         axis = 1
                     )
                 )
@@ -268,9 +272,9 @@ class BinaryCrossEntropy(Objective):
             numpy.array: the output of BinaryCrossEntropy Derivative to prediction and targets
         """
 
-        clipped_predictions, clipped_divisor = super(BinaryCrossEntropy, self).clip(predictions)
+        clipped_predictions, clipped_divisor = super(BinaryCrossEntropy, self).clip_predictions(predictions)
 
-        return np.true_divide((clipped_predictions - targets), predictions.shape[0] * clipped_divisor)
+        return B.divide((clipped_predictions - targets), predictions.shape[0] * clipped_divisor)
 
     def accuracy(self, predictions, targets, threshold = 0.5):
 
@@ -286,7 +290,7 @@ class BinaryCrossEntropy(Objective):
             numpy.float32: the output of BinaryCrossEntropy Accuracy Score
         """
 
-        return 1 - np.true_divide(np.count_nonzero((predictions > threshold) == targets), float(targets.size))
+        return 1 - B.divide(B.count_nonzero((predictions > threshold) == targets), float(B.size(targets)))
 
     @property
     def objective_name(self):
@@ -321,9 +325,9 @@ class CategoricalCrossEntropy(Objective):
             numpy.array: the output of CategoricalCrossEntropy Loss to prediction and targets
         """
 
-        clipped_predictions, _ = super(CategoricalCrossEntropy, self).clip(predictions)
+        clipped_predictions, _ = super(CategoricalCrossEntropy, self).clip_predictions(predictions)
 
-        return np.mean(-np.sum(np.multiply(targets, np.log(clipped_predictions)), axis = 1))
+        return B.mean(-B.sum(B.multiply(targets, B.log(clipped_predictions)), axis = 1))
 
     def derivative(self, predictions, targets, np_type):
 
@@ -338,9 +342,9 @@ class CategoricalCrossEntropy(Objective):
             numpy.array: the output of CategoricalCrossEntropy Derivative to prediction and targets
         """
 
-        clipped_predictions, _ = super(CategoricalCrossEntropy, self).clip(predictions)
+        clipped_predictions, _ = super(CategoricalCrossEntropy, self).clip_predictions(predictions)
 
-        return np.true_divide(-targets, predictions.shape[0] * clipped_predictions)
+        return B.divide(-targets, predictions.shape[0] * clipped_predictions)
 
     def accuracy(self, predictions, targets):
 
@@ -355,7 +359,7 @@ class CategoricalCrossEntropy(Objective):
             numpy.float32: the output of CategoricalCrossEntropy Accuracy Score
         """
 
-        return np.mean(np.argmax(predictions, axis = 1) == np.argmax(targets, axis = 1))
+        return B.mean(B.argmax(predictions, axis = 1) == B.argmax(targets, axis = 1))
 
     @property
     def objective_name(self):
@@ -388,7 +392,7 @@ class KLDivergence(Objective):
         targets     = super(KLDivergence, self).add_fuzz_factor(targets)
         predictions = super(KLDivergence, self).add_fuzz_factor(predictions)
 
-        return np.mean(np.sum(np.multiply(targets, np.log(np.true_divide(targets, predictions))), axis = 1))
+        return B.mean(B.sum(B.multiply(targets, B.log(B.divide(targets, predictions))), axis = 1))
 
     def derivative(self, predictions, targets, np_type):
 
@@ -406,7 +410,7 @@ class KLDivergence(Objective):
         targets     = super(KLDivergence, self).add_fuzz_factor(targets)
         predictions = super(KLDivergence, self).add_fuzz_factor(predictions)
 
-        return np.true_divide(-np.true_divide(targets, predictions), predictions.shape[0])
+        return B.divide(-B.divide(targets, predictions), predictions.shape[0])
 
     def accuracy(self, predictions, targets):
 
@@ -421,7 +425,7 @@ class KLDivergence(Objective):
             numpy.float32: the output of KLDivergence Accuracy Score
         """
 
-        return np.mean(np.argmax(predictions, axis = 1) == np.argmax(targets, axis = 1))
+        return B.mean(B.argmax(predictions, axis = 1) == B.argmax(targets, axis = 1))
 
     @property
     def objective_name(self):
@@ -460,8 +464,8 @@ class HuberLoss(Objective):
 
         error, abs_error = super(HuberLoss, self).error(predictions, targets)
 
-        return np.mean(np.sum(np.where(abs_error < delta,
-                                                          0.5 * (np.square(error)),
+        return B.mean(B.sum(B.where(abs_error < delta,
+                                                          0.5 * (B.square(error)),
                                                           delta * abs_error - 0.5 * (mt.pow(delta, 2))), axis = 1))
 
     def derivative(self, predictions, targets, np_type, delta = 1.):
@@ -479,7 +483,7 @@ class HuberLoss(Objective):
 
         error, abs_error = super(HuberLoss, self).error(predictions, targets)
 
-        return np.true_divide(np.where(abs_error < delta, -error, -delta * np.sign(error)), predictions.shape[0])
+        return B.divide(B.where(abs_error < delta, -error, -delta * B.sign(error)), predictions.shape[0])
 
     def accuracy(self, predictions, targets):
 
@@ -494,7 +498,7 @@ class HuberLoss(Objective):
             numpy.float32: the output of KLDivergence Accuracy Score
         """
 
-        return np.mean(predictions - targets)
+        return B.mean(predictions - targets)
 
     @property
     def objective_name(self):
@@ -530,10 +534,10 @@ class ObjectiveFunction:
     def name(self):
         return self.objective_func.objective_name
 
-    def forward(self, predictions, targets, np_type = np.float32):
+    def forward(self, predictions, targets, np_type = 'float32'):
         return self.objective_func.loss(predictions, targets, np_type)
 
-    def backward(self, predictions, targets, np_type = np.float32):
+    def backward(self, predictions, targets, np_type = 'float32'):
         return self.objective_func.derivative(predictions, targets, np_type)
 
     def accuracy(self, predictions, targets):

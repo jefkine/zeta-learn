@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 # import modules
+from . import backend
 from . import dl
 from . import ml
 from . import utils

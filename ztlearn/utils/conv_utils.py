@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
 import math as mt
-import numpy as np
+
+from ztlearn import backend as B
 
 def alt_get_output_dims(input_height, input_width, kernel_size, strides, pad_height, pad_width):
 
@@ -10,8 +11,8 @@ def alt_get_output_dims(input_height, input_width, kernel_size, strides, pad_hei
     FORMULA: [((W - Pool_W + 2P)   / S_W) + 1] and [((H - Pool_H + 2P)   / S_H) + 1]
     """
 
-    output_height = ((input_height - kernel_size[0] + np.sum(pad_height)) / strides[0]) + 1
-    output_width  = ((input_width  - kernel_size[1] + np.sum(pad_width))  / strides[1]) + 1
+    output_height = ((input_height - kernel_size[0] + sum(pad_height)) / strides[0]) + 1
+    output_width  = ((input_width  - kernel_size[1] + sum(pad_width))  / strides[1]) + 1
 
     return output_height, output_width
 
@@ -49,20 +50,13 @@ def unroll_inputs(padded_inputs,
                                  output_width,
                                  kernel_size):
 
-    unrolled_inputs = np.zeros((batch_num,
-                                           filter_num,
-                                           output_height * output_width,
-                                           kernel_size**2))
+    # one (batch_num, filter_num, kernel_size**2) block per window position, in (row, column) order
+    unrolled_inputs = []
+    for h in range(int(output_height)): # output height
+        for w in range(int(output_width)): # output width
+            window = padded_inputs[:batch_num, :filter_num, h:h+kernel_size, w:w+kernel_size]
+            unrolled_inputs.append(B.reshape(window, (batch_num, filter_num, kernel_size**2)))
 
-    offset = 0
-    for h in np.arange(output_height): # output height
-        for w in np.arange(output_width): # output width
-            for b in np.arange(batch_num): # batch number
-                for f in np.arange(filter_num): # filter number
-                     unrolled_inputs[b, f, offset, :] = padded_inputs[b,
-                                                                      f,
-                                                                      h:h+kernel_size,
-                                                                      w:w+kernel_size].flatten()
-            offset += 1
+    unrolled_inputs = B.stack(unrolled_inputs, axis = 2)
 
-    return unrolled_inputs.reshape(filter_num * kernel_size**2, -1)
+    return B.reshape(unrolled_inputs, (filter_num * kernel_size**2, -1))

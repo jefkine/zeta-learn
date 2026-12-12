@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
+from ztlearn import backend as B
 
 
 class WeightInitializer:
@@ -16,7 +16,7 @@ class WeightInitializer:
         # kernel shape: ('NF': Total Filters, 'CF': Filter Channels, 'HF': Filter Height 'WF': Filter Width)
 
         shape                = (shape[0], 1) if len(shape) ==  1 else shape
-        receptive_field_size = np.prod(shape[:2])
+        receptive_field_size = shape[0] * shape[1]
         fan_out              = shape[0] * receptive_field_size # NF *receptive_field_size
         fan_in               = shape[1] * receptive_field_size # CF *receptive_field_size
 
@@ -43,9 +43,9 @@ class HeNormal(WeightInitializer):
 
     def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
-        scale           = np.sqrt(2. / fan_in)
+        scale           = B.sqrt(2. / fan_in)
 
-        return np.random.normal(loc = 0.0, scale = scale, size = shape)
+        return B.normal(loc = 0.0, scale = scale, size = shape)
 
     @property
     def init_name(self):
@@ -72,9 +72,9 @@ class HeUniform(WeightInitializer):
 
     def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
-        scale           = np.sqrt(6. / fan_in)
+        scale           = B.sqrt(6. / fan_in)
 
-        return np.random.uniform(low = -scale, high = scale, size = shape)
+        return B.uniform(low = -scale, high = scale, size = shape)
 
     @property
     def init_name(self):
@@ -102,9 +102,9 @@ class GlorotNormal(WeightInitializer):
 
     def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
-        scale           = np.sqrt(2. / (fan_in + fan_out))
+        scale           = B.sqrt(2. / (fan_in + fan_out))
 
-        return np.random.normal(loc = 0.0, scale = scale, size = shape)
+        return B.normal(loc = 0.0, scale = scale, size = shape)
 
     @property
     def init_name(self):
@@ -132,9 +132,9 @@ class GlorotUniform(WeightInitializer):
 
     def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
-        scale           = np.sqrt(6. / (fan_in + fan_out))
+        scale           = B.sqrt(6. / (fan_in + fan_out))
 
-        return np.random.uniform(low = -scale, high = scale, size = shape)
+        return B.uniform(low = -scale, high = scale, size = shape)
 
     @property
     def init_name(self):
@@ -157,9 +157,9 @@ class LeCunUniform(WeightInitializer):
 
     def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
-        scale           = np.sqrt(3. / fan_in)
+        scale           = B.sqrt(3. / fan_in)
 
-        return np.random.uniform(low = -scale, high = scale, size = shape)
+        return B.uniform(low = -scale, high = scale, size = shape)
 
     @property
     def init_name(self):
@@ -182,9 +182,9 @@ class LeCunNormal(WeightInitializer):
 
     def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
-        scale           = np.sqrt(1. / fan_in)
+        scale           = B.sqrt(1. / fan_in)
 
-        return np.random.normal(loc = -scale, scale = scale, size = shape)
+        return B.normal(loc = -scale, scale = scale, size = shape)
 
     @property
     def init_name(self):
@@ -202,9 +202,9 @@ class RandomUniform(WeightInitializer):
 
     def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
-        scale           = np.sqrt(1. / (fan_in + fan_out))
+        scale           = B.sqrt(1. / (fan_in + fan_out))
 
-        return np.random.uniform(low = -scale, high = scale, size = shape)
+        return B.uniform(low = -scale, high = scale, size = shape)
 
     @property
     def init_name(self):
@@ -222,9 +222,9 @@ class RandomNormal(WeightInitializer):
 
     def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
-        scale           = np.sqrt(1. / (fan_in + fan_out))
+        scale           = B.sqrt(1. / (fan_in + fan_out))
 
-        return np.random.normal(loc = 0.0, scale = scale, size = shape)
+        return B.normal(loc = 0.0, scale = scale, size = shape)
 
     @property
     def init_name(self):
@@ -240,7 +240,7 @@ class Zero(WeightInitializer):
     """
 
     def weights(self, shape):
-        return np.zeros(shape = shape)
+        return B.zeros(shape)
 
     @property
     def init_name(self):
@@ -256,7 +256,7 @@ class One(WeightInitializer):
     """
 
     def weights(self, shape):
-        return np.ones(shape = shape)
+        return B.ones(shape)
 
     @property
     def init_name(self):
@@ -273,7 +273,7 @@ class Identity(WeightInitializer):
     """
 
     def weights(self, shape):
-        return np.eye(shape[0], shape[1], dtype = np.float32)
+        return B.eye(shape[0], shape[1], dtype = 'float32')
 
     @property
     def init_name(self):

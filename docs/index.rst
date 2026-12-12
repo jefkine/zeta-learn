@@ -52,6 +52,7 @@ Features
    writeups/api/optimizers
    writeups/api/regularizers
    writeups/api/initializers
+   source/backend
 
 .. toctree::
    :hidden:
