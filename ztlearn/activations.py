@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
+from ztlearn import backend as B
 
 
 class ELU:
@@ -36,7 +36,7 @@ class ELU:
             numpy.array: the output of the ELU function applied to the input
         """
 
-        return np.where(input_signal >= 0.0, input_signal, np.multiply(np.expm1(input_signal), self.alpha))
+        return B.where(input_signal >= 0.0, input_signal, B.multiply(B.expm1(input_signal), self.alpha))
 
     def derivative(self, input_signal):
 
@@ -50,7 +50,7 @@ class ELU:
             numpy.array: the output of the ELU derivative applied to the input
         """
 
-        return np.where(input_signal >= 0.0, 1, self.activation(input_signal) + self.alpha)
+        return B.where(input_signal >= 0.0, 1, self.activation(input_signal) + self.alpha)
 
     @property
     def activation_name(self):
@@ -93,9 +93,9 @@ class SELU:
             numpy.array: the output of the SELU function applied to the input
         """
 
-        return SELU._LAMBDA * np.where(input_signal >= 0.0,
+        return SELU._LAMBDA * B.where(input_signal >= 0.0,
                                                             input_signal,
-                                                            np.multiply(SELU.ALPHA, np.exp(input_signal)) - SELU.ALPHA)
+                                                            B.multiply(SELU.ALPHA, B.exp(input_signal)) - SELU.ALPHA)
 
     def derivative(self, input_signal):
 
@@ -109,9 +109,9 @@ class SELU:
             numpy.array: the output of the SELU derivative applied to the input
         """
 
-        return SELU._LAMBDA * np.where(input_signal >= 0.0,
+        return SELU._LAMBDA * B.where(input_signal >= 0.0,
                                                             1.0,
-                                                            np.multiply(np.exp(input_signal), SELU.ALPHA))
+                                                            B.multiply(B.exp(input_signal), SELU.ALPHA))
 
     @property
     def activation_name(self):
@@ -153,7 +153,7 @@ class ReLU:
             numpy.array: the output of the ReLU function applied to the input
         """
 
-        return np.where(input_signal >= 0.0, input_signal, 0.0)
+        return B.where(input_signal >= 0.0, input_signal, 0.0)
 
     def derivative(self, input_signal):
 
@@ -167,7 +167,7 @@ class ReLU:
             numpy.array: the output of the ReLU derivative applied to the input
         """
 
-        return np.where(input_signal >= 0.0, 1.0, 0.0)
+        return B.where(input_signal >= 0.0, B.ones_like(input_signal), B.zeros_like(input_signal))
 
     @property
     def activation_name(self):
@@ -203,7 +203,7 @@ class TanH:
             numpy.array: the output of the TanH function applied to the input
         """
 
-        return np.tanh(input_signal)
+        return B.tanh(input_signal)
 
     def derivative(self, input_signal):
 
@@ -217,7 +217,7 @@ class TanH:
             numpy.array: the output of the TanH derivative applied to the input
         """
 
-        return 1 - np.square(self.activation(input_signal))
+        return 1 - B.square(self.activation(input_signal))
 
     @property
     def activation_name(self):
@@ -253,7 +253,7 @@ class Sigmoid:
             numpy.array: the output of the Sigmoid function applied to the input
         """
 
-        return np.exp(-np.logaddexp(0, -input_signal))
+        return B.exp(-B.logaddexp(0, -input_signal))
 
     def derivative(self, input_signal):
 
@@ -269,7 +269,7 @@ class Sigmoid:
 
         output_signal = self.activation(input_signal)
 
-        return np.multiply(output_signal, 1 - output_signal)
+        return B.multiply(output_signal, 1 - output_signal)
 
     @property
     def activation_name(self):
@@ -305,7 +305,7 @@ class SoftPlus:
             numpy.array: the output of the SoftPlus function applied to the input
         """
 
-        return np.logaddexp(0, input_signal)
+        return B.logaddexp(0, input_signal)
 
     def derivative(self, input_signal):
 
@@ -362,9 +362,9 @@ class Softmax:
             numpy.array: the output of the Softmax function applied to the input
         """
 
-        probs = np.exp(input_signal - np.max(input_signal, axis = -1, keepdims = True))
+        probs = B.exp(input_signal - B.max(input_signal, axis = -1, keepdims = True))
 
-        return probs / np.sum(probs, axis = -1, keepdims = True)
+        return probs / B.sum(probs, axis = -1, keepdims = True)
 
     def backward(self, input_signal, grad):
 
@@ -381,7 +381,7 @@ class Softmax:
 
         output_signal = self.activation(input_signal)
 
-        return output_signal * (grad - np.sum(grad * output_signal, axis = -1, keepdims = True))
+        return output_signal * (grad - B.sum(grad * output_signal, axis = -1, keepdims = True))
 
     @property
     def activation_name(self):
@@ -425,7 +425,7 @@ class LeakyReLU:
             numpy.array: the output of the LeakyReLU function applied to the input
         """
 
-        return np.where(input_signal >= 0, input_signal, np.multiply(input_signal, self.alpha))
+        return B.where(input_signal >= 0, input_signal, B.multiply(input_signal, self.alpha))
 
     def derivative(self, input_signal):
 
@@ -439,7 +439,7 @@ class LeakyReLU:
             numpy.array: the output of the LeakyReLU derivative applied to the input
         """
 
-        return np.where(input_signal >= 0, 1, self.alpha)
+        return B.where(input_signal >= 0, B.ones_like(input_signal), self.alpha * B.ones_like(input_signal))
 
     @property
     def activation_name(self):
@@ -476,7 +476,7 @@ class ElliotSigmoid:
             numpy.array: the output of the ElliotSigmoid function applied to the input
         """
 
-        return np.multiply(input_signal, 0.5) / (1 + np.abs(input_signal)) + 0.5
+        return B.multiply(input_signal, 0.5) / (1 + B.abs(input_signal)) + 0.5
 
     def derivative(self, input_signal):
 
@@ -490,7 +490,7 @@ class ElliotSigmoid:
             numpy.array: the output of the ElliotSigmoid derivative applied to the input
         """
 
-        return 0.5 / np.square(1 + np.abs(input_signal))
+        return 0.5 / B.square(1 + B.abs(input_signal))
 
     @property
     def activation_name(self):
@@ -539,7 +539,7 @@ class Linear:
             numpy.array: the output of the Linear derivative applied to the input
         """
 
-        return np.ones_like(input_signal, dtype = np.float64)
+        return B.ones_like(input_signal)
 
     @property
     def activation_name(self):

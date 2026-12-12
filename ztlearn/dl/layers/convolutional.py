@@ -1,15 +1,10 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
-
 from .base import Layer
+from ztlearn import backend as B
 from ztlearn.utils import get_pad
-from ztlearn.utils import im2col
-from ztlearn.utils import col2im
 from ztlearn.utils import get_window_dims
 from ztlearn.utils import unroll_inputs
-from ztlearn.utils import im2col_indices
-from ztlearn.utils import col2im_indices
 from ztlearn.utils import get_output_dims
 
 
@@ -61,7 +56,7 @@ class Conv(Layer):
     def create_parameters(self):
         self.kernel_shape = (self.filters, self.input_shape[0], self.kernel_size[0], self.kernel_size[1])
         self.add_parameter('weights', self.initial_weights(self.kernel_shape))
-        self.add_parameter('bias', np.zeros((self.kernel_shape[0], 1)))
+        self.add_parameter('bias', B.zeros((self.kernel_shape[0], 1)))
 
 
 class Conv2D(Conv):
@@ -77,67 +72,16 @@ class Conv2D(Conv):
         super(Conv2D, self).__init__(filters, kernel_size, activation, input_shape, strides, padding)
 
     def forward(self, inputs, training = False):
-        self.filter_num, _, _, _  = self.weights.value.shape
-        self.inputs               = inputs
-        self.inputs_shape         = inputs.shape
+        output, self.cache = B.conv2d_forward(inputs, self.weights.value, self.bias.value, self.strides, self.padding)
 
-        input_num, input_depth, input_height, input_width = inputs.shape
-
-        self.pad = get_pad(self.padding,
-                                         input_height,
-                                         input_width,
-                                         self.strides[0],
-                                         self.strides[1],
-                                         self.kernel_size[0],
-                                         self.kernel_size[1])
-
-        pad_height, pad_width = self.pad
-
-        # confirm dimensions
-        assert (input_height + np.sum(pad_height) - self.kernel_size[0]) % self.strides[0] == 0, 'height does not work'
-        assert (input_width  + np.sum(pad_width)  - self.kernel_size[1]) % self.strides[1] == 0, 'width does not work'
-
-        # compute output_height and output_width
-        output_height, output_width = get_window_dims(input_height,
-                                                                    input_width,
-                                                                    self.kernel_size[0],
-                                                                    self.kernel_size[1],
-                                                                    self.pad,
-                                                                    self.strides)
-
-        # convert to columns: (input_depth * kernel_height * kernel_width, input_num * output_height * output_width)
-        self.input_col = im2col(inputs,
-                                        self.kernel_size[0],
-                                        self.kernel_size[1],
-                                        padding = self.pad,
-                                        strides = self.strides)
-
-        self.weight_col = self.weights.value.reshape(self.filter_num, -1)
-
-        # calculate ouput
-        output = self.weight_col @ self.input_col + self.bias.value
-        output = output.reshape(self.filter_num, input_num, output_height, output_width)
-
-        return np.ascontiguousarray(output.transpose(1, 0, 2, 3))
+        return output
 
     def backward(self, grad):
-        doutput_reshaped = grad.transpose(1, 0, 2, 3).reshape(self.filter_num, -1)
+        dinputs, dweights, dbias = B.conv2d_backward(grad, self.cache)
 
         if self.trainable:
-            dbias = np.sum(grad, axis = (0, 2, 3))
-            self.bias.grad = dbias.reshape(self.filter_num, -1)
-
-            dweights = doutput_reshaped @ self.input_col.T
-            self.weights.grad = dweights.reshape(self.weights.value.shape)
-
-        dinput_col = self.weight_col.T @ doutput_reshaped
-
-        dinputs = col2im(dinput_col,
-                                     self.inputs_shape,
-                                     self.kernel_size[0],
-                                     self.kernel_size[1],
-                                     padding = self.pad,
-                                     strides = self.strides)
+            self.weights.grad = dweights
+            self.bias.grad    = dbias
 
         return dinputs
 
@@ -170,11 +114,11 @@ class ConvLoop2D(Conv):
 
         pad_height, pad_width = self.pad
 
-        x_padded = np.pad(self.inputs, ((0, 0), (0, 0), pad_height, pad_width), mode = 'constant')
+        x_padded = B.pad(self.inputs, ((0, 0), (0, 0), pad_height, pad_width), mode = 'constant')
 
         # confirm dimensions
-        assert (input_height + np.sum(pad_height) - self.kernel_size[0]) % self.strides[0]  == 0, 'height does not work'
-        assert (input_width  + np.sum(pad_width)  - self.kernel_size[1]) % self.strides[1]  == 0, 'width does not work'
+        assert (input_height + sum(pad_height) - self.kernel_size[0]) % self.strides[0]  == 0, 'height does not work'
+        assert (input_width  + sum(pad_width)  - self.kernel_size[1]) % self.strides[1]  == 0, 'width does not work'
 
         # compute output_height and output_width
         output_height, output_width = get_window_dims(input_height,
@@ -184,21 +128,20 @@ class ConvLoop2D(Conv):
                                                       self.pad,
                                                       self.strides)
 
-        output = np.zeros((input_num, self.filter_num, output_height, output_width))
-
-        # convolutions
-        for b in np.arange(input_num): # batch number
-            for f in np.arange(self.filter_num): # filter number
-                for h in np.arange(output_height): # output height
-                    for w in np.arange(output_width): # output width
+        # convolutions: one value per (batch, filter, height, width), collected in this order
+        output = []
+        for b in range(int(input_num)): # batch number
+            for f in range(int(self.filter_num)): # filter number
+                for h in range(int(output_height)): # output height
+                    for w in range(int(output_width)): # output width
                         h_stride, w_stride = h * self.strides[0], w * self.strides[1]
                         x_patch            = x_padded[b, :, h_stride: h_stride + self.kernel_size[0],
                                                             w_stride: w_stride + self.kernel_size[1]]
-                        output[b, f, h, w] = np.sum(x_patch * self.weights.value[f]) + self.bias.value[f, 0]
+                        output.append(B.sum(x_patch * self.weights.value[f]) + self.bias.value[f, 0])
 
         self.x_padded = x_padded
 
-        return output
+        return B.reshape(B.stack(output), (input_num, self.filter_num, int(output_height), int(output_width)))
 
     def backward(self, grad):
         input_num, input_depth, input_height, input_width = self.inputs.shape
@@ -207,33 +150,38 @@ class ConvLoop2D(Conv):
         pad_height, pad_width = self.pad
 
         if self.trainable:
-            dweights = np.zeros(self.weights.value.shape)
-            dbias    = np.zeros(self.bias.value.shape)
+            dweights = []
+            dbias    = []
 
             # dweights and dbias, summed over the batch and the output positions
-            for f in np.arange(self.filter_num): # filter number
-                dbias[f, 0] = np.sum(grad[:, f])
-                for h in np.arange(output_height): # output height
-                    for w in np.arange(output_width): # output width
+            for f in range(int(self.filter_num)): # filter number
+                dbias.append(B.sum(grad[:, f]))
+                dweight = None
+                for h in range(int(output_height)): # output height
+                    for w in range(int(output_width)): # output width
                         h_stride, w_stride = h * self.strides[0], w * self.strides[1]
                         x_patch            = self.x_padded[:, :, h_stride: h_stride + self.kernel_size[0],
                                                                  w_stride: w_stride + self.kernel_size[1]]
-                        dweights[f]       += np.tensordot(grad[:, f, h, w], x_patch, axes = (0, 0))
+                        term               = B.tensordot(grad[:, f, h, w], x_patch, axes = (0, 0))
+                        dweight            = term if dweight is None else dweight + term
+                dweights.append(dweight)
 
-            self.weights.grad = dweights
-            self.bias.grad    = dbias
+            self.weights.grad = B.stack(dweights)
+            self.bias.grad    = B.reshape(B.stack(dbias), self.bias.value.shape)
 
         # dinputs, accumulated on the padded input and cropped afterwards
-        dpadded = np.zeros(self.x_padded.shape)
-        for b in np.arange(input_num): # batch number
-            for f in np.arange(self.filter_num): # filter number
-                for h in np.arange(output_height): # output height
-                    for w in np.arange(output_width): # output width
-                        h_stride, w_stride = h * self.strides[0], w * self.strides[1]
-                        dpadded[b,
-                                :,
-                                h_stride: h_stride + self.kernel_size[0],
-                                w_stride: w_stride + self.kernel_size[1]] += self.weights.value[f] * grad[b, f, h, w]
+        padded_shape = self.x_padded.shape
+        dpadded      = B.zeros(padded_shape)
+        for h in range(int(output_height)): # output height
+            for w in range(int(output_width)): # output width
+                h_stride, w_stride = h * self.strides[0], w * self.strides[1]
+
+                # every filter adds its weights, scaled by its gradient, to the window at (h, w)
+                window  = B.tensordot(grad[:, :, h, w], self.weights.value, axes = (1, 0))
+                dpadded = dpadded + B.pad(window, ((0, 0),
+                                                   (0, 0),
+                                                   (h_stride, padded_shape[2] - h_stride - self.kernel_size[0]),
+                                                   (w_stride, padded_shape[3] - w_stride - self.kernel_size[1])))
 
         return dpadded[:, :, pad_height[0]: pad_height[0] + input_height, pad_width[0]: pad_width[0] + input_width]
 
@@ -264,16 +212,14 @@ class ConvToeplitzMat(Conv):
                                                       self.kernel_size[0],
                                                       self.kernel_size[1])
 
-        x_padded = np.pad(self.inputs, ((0, 0), (0, 0), pad_height, pad_width), mode = 'constant')
+        x_padded = B.pad(self.inputs, ((0, 0), (0, 0), pad_height, pad_width), mode = 'constant')
 
         # confirm dimensions
-        assert (input_height + np.sum(pad_height) - self.kernel_size[0]) % self.strides[0]  == 0, 'height does not work'
-        assert (input_width  + np.sum(pad_width)  - self.kernel_size[1]) % self.strides[1]  == 0, 'width does not work'
+        assert (input_height + sum(pad_height) - self.kernel_size[0]) % self.strides[0]  == 0, 'height does not work'
+        assert (input_width  + sum(pad_width)  - self.kernel_size[1]) % self.strides[1]  == 0, 'width does not work'
 
         # compute output_height and output_width
         output_height, output_width = get_output_dims(input_height, input_width, self.kernel_size, self.strides, self.padding)
-
-        output = np.zeros((input_num, self.filter_num, output_height, output_width))
 
         self.input_col = unroll_inputs(x_padded,
                                                  x_padded.shape[0],
@@ -284,14 +230,13 @@ class ConvToeplitzMat(Conv):
 
         # TODO: weights need to be rearraged in a way to have a matrix
         #       multiplication with the generated toeplitz matrix
-        self.weight_col = self.weights.value.reshape(self.filter_num, -1)
+        self.weight_col = B.reshape(self.weights.value, (self.filter_num, -1))
 
         # calculate ouput
         output = self.weight_col @ self.input_col + self.bias.value
-        # output = np.matmul(self.weight_col, self.input_col) + self.bias.value
-        output = output.reshape(self.filter_num, int(output_height), int(output_width), input_num)
+        output = B.reshape(output, (self.filter_num, int(output_height), int(output_width), input_num))
 
-        return output.transpose(3, 0, 1, 2)
+        return B.transpose(output, (3, 0, 1, 2))
 
     def backward(self, grad):
         raise NotImplementedError('ConvToeplitzMat has no backward pass')

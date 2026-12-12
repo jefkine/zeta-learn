@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
+import numbers
+
+from ztlearn import backend as B
 
 from .decayers import DecayFunction as decayer
 
@@ -25,7 +27,7 @@ class Optimizer(object):
 
     def get_learning_rate(self, current_epoch):
         self.min_lr     = self.min_lr     if hasattr(self, 'min_lr')     else 0
-        self.max_lr     = self.max_lr     if hasattr(self, 'max_lr')     else np.inf
+        self.max_lr     = self.max_lr     if hasattr(self, 'max_lr')     else float('inf')
         self.decay_rate = self.decay_rate if hasattr(self, 'decay_rate') else 1e-6
         self.decay_func = self.decay_func if hasattr(self, 'decay_func') else 'inverse'
         self.decay_lr   = self.decay_lr   if hasattr(self, 'decay_lr')   else True
@@ -34,7 +36,7 @@ class Optimizer(object):
 
         if current_epoch == 1: return float(self.lr)
 
-        if hasattr(self, 'step_size') and isinstance(self.step_size, (int, np.integer)):
+        if hasattr(self, 'step_size') and isinstance(self.step_size, numbers.Integral):
 
             return float(decayer(self.lr,
                                           self.decay_func,
@@ -73,9 +75,9 @@ class Optimizer(object):
                 raise ValueError('optimizer step: two parameters are named {!r}'.format(p.name))
             seen.add(p.name)
 
-            if p.grad is not None and np.shape(p.grad) != np.shape(p.value):
+            if p.grad is not None and B.shape(p.grad) != B.shape(p.value):
                 raise ValueError('optimizer step: gradient of {!r} has shape {} but its value has shape {}'.format(
-                                  p.name, np.shape(p.grad), np.shape(p.value)))
+                                  p.name, B.shape(p.grad), B.shape(p.value)))
 
         lr      = self.get_learning_rate(epoch_num)
         updates = []
@@ -85,7 +87,7 @@ class Optimizer(object):
 
             record     = self.parameter_states.get(p.name, {'t': 0, 'state': {}})
             step_count = record['t'] + 1
-            new_value, new_state = self.update_rule(np.asarray(p.value), np.asarray(p.grad), record['state'], step_count, lr)
+            new_value, new_state = self.update_rule(B.asarray(p.value), B.asarray(p.grad), record['state'], step_count, lr)
 
             updates.append((p, new_value, {'t': step_count, 'state': new_state}))
 
@@ -218,12 +220,12 @@ class Adam(Optimizer):
 
     def update_rule(self, value, grad, state, step_count, lr):
         m = self.beta1 * state.get('m', 0.) + (1 - self.beta1) * grad
-        v = self.beta2 * state.get('v', 0.) + (1 - self.beta2) * np.square(grad)
+        v = self.beta2 * state.get('v', 0.) + (1 - self.beta2) * B.square(grad)
 
-        m_hat = m / (1 - np.power(self.beta1, step_count))
-        v_hat = v / (1 - np.power(self.beta2, step_count))
+        m_hat = m / (1 - (self.beta1 ** step_count))
+        v_hat = v / (1 - (self.beta2 ** step_count))
 
-        return value - lr * m_hat / (np.sqrt(v_hat) + self.epsilon), {'m': m, 'v': v}
+        return value - lr * m_hat / (B.sqrt(v_hat) + self.epsilon), {'m': m, 'v': v}
 
 
 class Adamax(Optimizer):
@@ -260,9 +262,9 @@ class Adamax(Optimizer):
 
     def update_rule(self, value, grad, state, step_count, lr):
         m = self.beta1 * state.get('m', 0.) + (1 - self.beta1) * grad
-        u = np.maximum(self.beta2 * state.get('u', 0.), np.abs(grad))
+        u = B.maximum(self.beta2 * state.get('u', 0.), B.abs(grad))
 
-        lr_t = lr / (1 - np.power(self.beta1, step_count))
+        lr_t = lr / (1 - (self.beta1 ** step_count))
 
         return value - lr_t * m / (u + self.epsilon), {'m': m, 'u': u}
 
@@ -295,9 +297,9 @@ class AdaGrad(Optimizer):
         self.epsilon = kwargs['epsilon'] if 'epsilon' in kwargs else 1e-8
 
     def update_rule(self, value, grad, state, step_count, lr):
-        cache = state.get('cache', 0.) + np.square(grad)
+        cache = state.get('cache', 0.) + B.square(grad)
 
-        return value - lr * grad / (np.sqrt(cache) + self.epsilon), {'cache': cache}
+        return value - lr * grad / (B.sqrt(cache) + self.epsilon), {'cache': cache}
 
 
 class Adadelta(Optimizer):
@@ -330,11 +332,11 @@ class Adadelta(Optimizer):
         self.rho     = kwargs['rho']     if 'rho'     in kwargs else 0.9
 
     def update_rule(self, value, grad, state, step_count, lr):
-        cache = self.rho * state.get('cache', 0.) + (1 - self.rho) * np.square(grad)
+        cache = self.rho * state.get('cache', 0.) + (1 - self.rho) * B.square(grad)
         delta = state.get('delta', 0.)
 
-        update = np.sqrt(delta + self.epsilon) / np.sqrt(cache + self.epsilon) * grad
-        delta  = self.rho * delta + (1 - self.rho) * np.square(update)
+        update = ((delta + self.epsilon) ** 0.5) / B.sqrt(cache + self.epsilon) * grad # delta starts as a Python float
+        delta  = self.rho * delta + (1 - self.rho) * B.square(update)
 
         return value - lr * update, {'cache': cache, 'delta': delta}
 
@@ -368,9 +370,9 @@ class RMSprop(Optimizer):
         self.rho     = kwargs['rho']     if 'rho'     in kwargs else 0.9
 
     def update_rule(self, value, grad, state, step_count, lr):
-        cache = self.rho * state.get('cache', 0.) + (1 - self.rho) * np.square(grad)
+        cache = self.rho * state.get('cache', 0.) + (1 - self.rho) * B.square(grad)
 
-        return value - lr * grad / (np.sqrt(cache) + self.epsilon), {'cache': cache}
+        return value - lr * grad / (B.sqrt(cache) + self.epsilon), {'cache': cache}
 
 
 class NesterovAcceleratedGradient(Optimizer):

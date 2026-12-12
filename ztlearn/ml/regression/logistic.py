@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
-
+from ztlearn import backend as B
 from ztlearn.parameter import Parameter
 from ztlearn.utils import LogIfBusy
 from ztlearn.utils import computebar
@@ -38,25 +37,25 @@ class LogisticRegression:
         self.optimizer.parameter_states = {} # fresh optimizer state for fresh weights
 
         for i in range(self.epochs):
-            predictions = self.activate.forward(inputs.dot(self.weights.value))
-            cost        = np.sum(
-                             (
+            predictions = self.activate.forward(inputs @ self.weights.value)
+            cost        = B.sum(B.asarray(
+                             [
                                 self.loss.forward(
-                                     np.expand_dims(predictions, axis = 1),
-                                     np.expand_dims(targets, axis = 1)
+                                     B.expand_dims(predictions, axis = 1),
+                                     B.expand_dims(targets, axis = 1)
                                 ),
                                 self.regularization.regulate(self.weights.value)
-                             )
-                          )
+                             ]
+                          ))
             acc         = self.loss.accuracy(predictions, targets)
 
-            fit_stats["train_loss"].append(np.mean(cost))
-            fit_stats["train_acc"].append(np.mean(acc))
+            fit_stats["train_loss"].append(B.mean(cost))
+            fit_stats["train_acc"].append(B.mean(acc))
 
             # objective gradient carries the 1 / N of the mean loss; the sigmoid maps it back to the logits
-            cost_gradient     = self.loss.backward(np.expand_dims(predictions, axis = 1), np.expand_dims(targets, axis = 1))[:, 0]
-            logit_gradient    = self.activate.backward(inputs.dot(self.weights.value), cost_gradient)
-            self.weights.grad = inputs.T.dot(logit_gradient) + self.regularization.derivative(self.weights.value)
+            cost_gradient     = self.loss.backward(B.expand_dims(predictions, axis = 1), B.expand_dims(targets, axis = 1))[:, 0]
+            logit_gradient    = self.activate.backward(inputs @ self.weights.value, cost_gradient)
+            self.weights.grad = B.transpose(inputs) @ logit_gradient + self.regularization.derivative(self.weights.value)
             self.optimizer.step([self.weights], i)
 
             if verbose:
@@ -73,25 +72,25 @@ class LogisticRegression:
         self.weights = Parameter(self.init_method.initialize_weights((inputs.shape[1], )), 'logistic_regression/weights')
 
         for i in range(self.epochs):
-            predictions = self.activate.forward(inputs.dot(self.weights.value))
-            cost        = np.sum(
-                            (
+            predictions = self.activate.forward(inputs @ self.weights.value)
+            cost        = B.sum(B.asarray(
+                            [
                                 self.loss.forward(
-                                     np.expand_dims(predictions, axis = 1),
-                                     np.expand_dims(targets, axis = 1)
+                                     B.expand_dims(predictions, axis = 1),
+                                     B.expand_dims(targets, axis = 1)
                                 ),
                                 self.regularization.regulate(self.weights.value)
-                            )
-                          )
+                            ]
+                          ))
             acc         = self.loss.accuracy(predictions, targets)
 
-            fit_stats["train_loss"].append(np.mean(cost))
-            fit_stats["train_acc"].append(np.mean(acc))
+            fit_stats["train_loss"].append(B.mean(cost))
+            fit_stats["train_acc"].append(B.mean(acc))
 
-            logits        = inputs.dot(self.weights.value)
-            diag_grad     = np.diag(self.activate.backward(logits, np.ones_like(logits)))
-            self.weights.value = self.weights.value + np.linalg.pinv(inputs.T.dot(diag_grad).dot(inputs) +
-                            self.regularization.derivative(self.weights.value)).dot(inputs.T.dot(diag_grad)).dot((targets - predictions))
+            logits        = inputs @ self.weights.value
+            diag_grad     = B.diag(self.activate.backward(logits, B.ones_like(logits)))
+            self.weights.value = self.weights.value + B.linalg_pinv(B.transpose(inputs) @ diag_grad @ inputs +
+                            self.regularization.derivative(self.weights.value)) @ (B.transpose(inputs) @ diag_grad) @ (targets - predictions)
 
             if verbose:
                 print('TRAINING: Epoch-{} loss: {:2.4f} acc: {:2.4f}'.format(i+1, cost, acc))
@@ -101,4 +100,4 @@ class LogisticRegression:
         return fit_stats
 
     def predict(self, inputs):
-        return np.round(self.activate.forward(inputs.dot(self.weights.value))).astype(int)
+        return B.astype(B.round(self.activate.forward(inputs @ self.weights.value)), 'int64')

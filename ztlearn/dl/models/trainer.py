@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
+from ztlearn import backend as B
 
 from ztlearn.utils import LogIfBusy
 from ztlearn.utils import computebar
@@ -33,7 +33,7 @@ class Trainer:
         fit_stats = {'train_loss': [], 'train_acc': [], 'valid_loss': [], 'valid_acc': []}
 
         batch_num = 0
-        for epoch_idx in np.arange(epochs):
+        for epoch_idx in range(int(epochs)):
             batch_stats = {'batch_loss': [], 'batch_acc': []}
 
             for train_batch_data, train_batch_label in minibatches(train_data, train_label, batch_size, shuffle_data):
@@ -50,8 +50,8 @@ class Trainer:
                 if verbose:
                     print('TRAINING: Epoch-{} loss: {:2.4f} accuracy: {:2.4f}'.format(epoch_idx+1, loss, acc))
 
-            fit_stats['train_loss'].append(np.mean(batch_stats['batch_loss']))
-            fit_stats['train_acc'].append(np.mean(batch_stats['batch_acc']))
+            fit_stats['train_loss'].append(B.mean(batch_stats['batch_loss']))
+            fit_stats['train_acc'].append(B.mean(batch_stats['batch_acc']))
 
             if validation_data:
                 val_loss, val_acc = self.test_on_batch(validation_data[0], validation_data[1])
@@ -79,7 +79,7 @@ class Trainer:
         try:
             predictions = self.forward(train_batch_data, training = True)
 
-            loss = np.mean(self.objective.forward(predictions, train_batch_label))
+            loss = B.mean(self.objective.forward(predictions, train_batch_label))
             acc  = self.objective.accuracy(predictions, train_batch_label)
 
             self.backward(self.objective.backward(predictions, train_batch_label))
@@ -99,7 +99,7 @@ class Trainer:
 
         predictions = self.forward(test_batch_data, training = train_mode)
 
-        loss = np.mean(self.objective.forward(predictions, test_batch_label))
+        loss = B.mean(self.objective.forward(predictions, test_batch_label))
         acc  = self.objective.accuracy(predictions, test_batch_label)
 
         return loss, acc
@@ -120,8 +120,8 @@ class Trainer:
         for idx, (test_data_batch_data, test_batch_label) in enumerate(batches):
             loss, acc = self.test_on_batch(test_data_batch_data, test_batch_label)
 
-            eval_stats['valid_loss'].append(np.mean(loss))
-            eval_stats['valid_acc'].append(np.mean(acc))
+            eval_stats['valid_loss'].append(B.mean(loss))
+            eval_stats['valid_acc'].append(B.mean(acc))
 
             if verbose:
                 print('VALIDATION: loss: {:2.4f} accuracy: {:2.4f}'.format(eval_stats['valid_loss'], eval_stats['valid_acc']))

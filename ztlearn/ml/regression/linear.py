@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
+from ztlearn import backend as B
 
 from .base import Regression
 from ztlearn.parameter import Parameter
@@ -34,7 +34,7 @@ class LinearRegression(Regression):
     @LogIfBusy
     def fit_OLS(self, inputs, targets, verbose = True):
         fit_stats    = {"train_loss": [], "train_acc": [], "valid_loss": [], "valid_acc": []}
-        inputs       = np.column_stack((np.ones(inputs.shape[0]), inputs))
-        self.weights = Parameter(np.linalg.inv(inputs.T.dot(inputs)).dot(inputs.T).dot(targets), 'regression/weights')
+        inputs       = B.column_stack((B.ones((inputs.shape[0],)), inputs))
+        self.weights = Parameter(B.linalg_inv(B.transpose(inputs) @ inputs) @ B.transpose(inputs) @ targets, 'regression/weights')
 
         return fit_stats

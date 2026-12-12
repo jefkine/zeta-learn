@@ -1,5 +1,4 @@
-import numpy as np
-
+from ztlearn import backend as B
 from ztlearn.parameter import Parameter
 from ztlearn.utils import plot_opt_viz
 from ztlearn.initializers import InitializeWeights as init
@@ -16,38 +15,39 @@ class GbOptimization(object):
         self.f0     = f(self.inputs) # initial function value (fsolve)
         self.epochs = epochs
 
-        self.fsolve  = np.zeros((self.epochs, 1))
-        self.weights = np.zeros((self.epochs, 1, params))
+        fsolve_rows, weights_rows = [], []
 
         point = Parameter(self.inputs, 'gb_optimization/inputs')
         self.optimizer.parameter_states = {} # fresh optimizer state for each run
 
-        for i in np.arange(self.epochs):
+        for i in range(self.epochs):
             point.grad          = df(point.value)
             self.optimizer.step([point], i)
             self.inputs         = point.value
-            self.weights[i,:,:] = self.inputs.T
+            weights_rows.append(B.copy(B.transpose(self.inputs)))
 
-            f_solution       = f(self.inputs)
-            self.fsolve[i,:] = f_solution
+            f_solution = f(self.inputs)
+            fsolve_rows.append(B.reshape(f_solution, (1,)))
 
             if verbose:
                 if i%5 == 0:
-                    print('Epoch-{} weights: {:.20}'.format(i+1, self.npstring(self.inputs.T)))
+                    print('Epoch-{} weights: {:.20}'.format(i+1, self.npstring(B.transpose(self.inputs))))
                     print('Epoch-{} eps: {:.20}'.format(i+1, self.npstring(self.f0 - f_solution)))
-                # if np.linalg.norm(self.inputs, axis = 0) > tol: break
+
+        self.fsolve  = B.stack(fsolve_rows) if fsolve_rows else B.zeros((self.epochs, 1))
+        self.weights = B.stack(weights_rows) if weights_rows else B.zeros((self.epochs, 1, params))
 
     def npstring(self, np_array):
-        return np.array2string(np_array, formatter = {'float_kind':'{0:.4f}'.format})
+        return B.array_str(np_array, '{0:.4f}')
 
     def plot_3d(self, f):
         """ plot a 3d visualization """
-        theta = np.arange(-4.0, 4.0, 0.1)
+        theta = B.arange(-4.0, 4.0, 0.1)
 
-        x_grid = np.meshgrid(theta, theta)
+        x_grid = B.meshgrid(theta, theta)
         z = f(x_grid)
 
-        weights = self.weights.reshape(self.epochs, -1)
+        weights = B.reshape(self.weights, (self.epochs, -1))
 
         vis_type = ['wireframe', 'contour']
         for vis in vis_type:
@@ -55,13 +55,11 @@ class GbOptimization(object):
 
     def plot_2d(self, f):
         """ plot a 2d visualization """
-        theta = np.expand_dims(np.arange(-5.0, 6.0, 1.0), axis = 1)
+        theta = B.expand_dims(B.arange(-5.0, 6.0, 1.0), axis = 1)
 
-        y = np.zeros_like(theta)
-        for i in np.arange(theta.shape[0]):
-            y[i,:] = f(theta[i,:])
+        y = B.stack([B.reshape(f(theta[i,:]), (-1,)) for i in range(theta.shape[0])])
 
-        weights = self.weights.reshape(self.epochs, -1)
+        weights = B.reshape(self.weights, (self.epochs, -1))
 
         plot_opt_viz(2, theta, y, weights, self.fsolve, overlay = 'plot')
         

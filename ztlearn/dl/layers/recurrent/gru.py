@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
-
+from ztlearn import backend as B
 from ..base import Layer
 from ztlearn.activations import ActivationFunction as activate
 
@@ -66,12 +65,12 @@ class GRU(Layer):
         self.add_parameter('W_final',  self.initial_weights((self.h_units, input_dim)))
 
         # gate hidden bias
-        self.add_parameter('b_update', np.zeros((self.h_units,)))
-        self.add_parameter('b_reset',  np.zeros((self.h_units,)))
-        self.add_parameter('b_cell',   np.zeros((self.h_units,)))
+        self.add_parameter('b_update', B.zeros((self.h_units,)))
+        self.add_parameter('b_reset',  B.zeros((self.h_units,)))
+        self.add_parameter('b_cell',   B.zeros((self.h_units,)))
 
         # final output to nodes bias
-        self.add_parameter('b_final',  np.zeros((input_dim,)))
+        self.add_parameter('b_final',  B.zeros((input_dim,)))
 
     def forward(self, inputs, training = False):
         self.inputs = inputs
@@ -80,60 +79,77 @@ class GRU(Layer):
         gate = activate(self.gate_activation)
         act  = activate(self.activation or 'tanh')
 
-        self.update_in = np.zeros((batch_size, time_steps, self.h_units))
-        self.reset_in  = np.zeros((batch_size, time_steps, self.h_units))
-        self.cell_in   = np.zeros((batch_size, time_steps, self.h_units))
+        # per-step results, stacked along the time axis after the loop
+        update_in, reset_in, cell_in = [], [], []
+        update, reset, cell          = [], [], []
+        z_steps, z_tilde_steps       = [], []
+        final                        = []
 
-        self.update = np.zeros((batch_size, time_steps, self.h_units))
-        self.reset  = np.zeros((batch_size, time_steps, self.h_units))
-        self.cell   = np.zeros((batch_size, time_steps, self.h_units))
-        self.states = np.zeros((batch_size, time_steps + 1, self.h_units)) # states[:, t + 1] is h_t, states[:, 0] is the zero initial state
-        self.final  = np.zeros((batch_size, time_steps, input_dim))
-
-        self.z       = np.zeros((batch_size, time_steps, input_dim + self.h_units))
-        self.z_tilde = np.zeros_like(self.z)
+        h_prev = B.zeros((batch_size, self.h_units)) # zero initial state
+        states = [h_prev]
 
         for t in range(time_steps):
-            h_prev = self.states[:, t]
+            z = B.concatenate((inputs[:, t], h_prev), axis = 1)
 
-            self.z[:, t]         = np.concatenate((inputs[:, t], h_prev), axis = 1)
-            self.update_in[:, t] = self.z[:, t] @ self.W_update.value + self.b_update.value
-            self.reset_in[:, t]  = self.z[:, t] @ self.W_reset.value + self.b_reset.value
-            self.update[:, t]    = gate.forward(self.update_in[:, t])
-            self.reset[:, t]     = gate.forward(self.reset_in[:, t])
-            self.z_tilde[:, t]   = np.concatenate((inputs[:, t], self.reset[:, t] * h_prev), axis = 1)
-            self.cell_in[:, t]   = self.z_tilde[:, t] @ self.W_cell.value + self.b_cell.value
-            self.cell[:, t]      = act.forward(self.cell_in[:, t])
-            self.states[:, t + 1] = (1. - self.update[:, t]) * h_prev + self.update[:, t] * self.cell[:, t]
+            u_in = z @ self.W_update.value + self.b_update.value
+            r_in = z @ self.W_reset.value + self.b_reset.value
+            u    = gate.forward(u_in)
+            r    = gate.forward(r_in)
 
-            self.final[:, t] = self.states[:, t + 1] @ self.W_final.value + self.b_final.value # logits
+            z_tilde = B.concatenate((inputs[:, t], r * h_prev), axis = 1)
+            c_in    = z_tilde @ self.W_cell.value + self.b_cell.value
+            c       = act.forward(c_in)
+            h_prev  = (1. - u) * h_prev + u * c
+
+            z_steps.append(z)
+            z_tilde_steps.append(z_tilde)
+            update_in.append(u_in)
+            reset_in.append(r_in)
+            cell_in.append(c_in)
+            update.append(u)
+            reset.append(r)
+            cell.append(c)
+            states.append(h_prev)
+
+            final.append(h_prev @ self.W_final.value + self.b_final.value) # logits
+
+        self.z        = B.stack(z_steps, axis = 1)
+        self.z_tilde  = B.stack(z_tilde_steps, axis = 1)
+        self.update_in = B.stack(update_in, axis = 1)
+        self.reset_in  = B.stack(reset_in, axis = 1)
+        self.cell_in   = B.stack(cell_in, axis = 1)
+        self.update    = B.stack(update, axis = 1)
+        self.reset     = B.stack(reset, axis = 1)
+        self.cell      = B.stack(cell, axis = 1)
+        self.states    = B.stack(states, axis = 1) # states[:, t + 1] is h_t, states[:, 0] is the zero initial state
+        self.final     = B.stack(final, axis = 1)
 
         return self.final
 
     def backward(self, grad):
         _, time_steps, input_dim = grad.shape
-        next_grad = np.zeros(self.inputs.shape)
 
         gate = activate(self.gate_activation)
         act  = activate(self.activation or 'tanh')
 
         if self.trainable:
-            dW_update = np.zeros_like(self.W_update.value)
-            dW_reset  = np.zeros_like(self.W_reset.value)
-            dW_cell   = np.zeros_like(self.W_cell.value)
-            dW_final  = np.zeros_like(self.W_final.value)
+            dW_update = B.zeros_like(self.W_update.value)
+            dW_reset  = B.zeros_like(self.W_reset.value)
+            dW_cell   = B.zeros_like(self.W_cell.value)
+            dW_final  = B.zeros_like(self.W_final.value)
 
-            db_update = np.zeros_like(self.b_update.value)
-            db_reset  = np.zeros_like(self.b_reset.value)
-            db_cell   = np.zeros_like(self.b_cell.value)
-            db_final  = np.zeros_like(self.b_final.value)
+            db_update = B.zeros_like(self.b_update.value)
+            db_reset  = B.zeros_like(self.b_reset.value)
+            db_cell   = B.zeros_like(self.b_cell.value)
+            db_final  = B.zeros_like(self.b_final.value)
 
-        dstates_next = np.zeros_like(self.states[:, 0])
+        dstates_next = B.zeros_like(self.states[:, 0])
+        next_grads   = [] # per-step input gradients, latest step first
 
-        for t in np.arange(time_steps)[::-1]: # reversed
+        for t in range(time_steps - 1, -1, -1): # reversed
             h_prev = self.states[:, t]
 
-            dstates = grad[:, t] @ self.W_final.value.T + dstates_next
+            dstates = grad[:, t] @ B.transpose(self.W_final.value) + dstates_next
 
             # h_t = (1 - u) * h_prev + u * c
             dcell    = self.update[:, t] * dstates
@@ -141,35 +157,36 @@ class GRU(Layer):
             dh_prev  = (1. - self.update[:, t]) * dstates
 
             dcell_in = act.backward(self.cell_in[:, t], dcell)
-            dz_tilde = dcell_in @ self.W_cell.value.T
+            dz_tilde = dcell_in @ B.transpose(self.W_cell.value)
 
-            next_grad[:, t] += dz_tilde[:, :input_dim]
-            dreset_h         = dz_tilde[:, input_dim:] # gradient of (r * h_prev)
-            dh_prev         += self.reset[:, t] * dreset_h
-            dreset           = h_prev * dreset_h
+            dreset_h = dz_tilde[:, input_dim:] # gradient of (r * h_prev)
+            dh_prev  = dh_prev + self.reset[:, t] * dreset_h
+            dreset   = h_prev * dreset_h
 
             dreset_in  = gate.backward(self.reset_in[:, t], dreset)
             dupdate_in = gate.backward(self.update_in[:, t], dupdate)
 
-            dz = dreset_in @ self.W_reset.value.T + dupdate_in @ self.W_update.value.T
+            dz = dreset_in @ B.transpose(self.W_reset.value) + dupdate_in @ B.transpose(self.W_update.value)
 
-            next_grad[:, t] += dz[:, :input_dim]
-            dh_prev         += dz[:, input_dim:]
+            next_grads.append(dz_tilde[:, :input_dim] + dz[:, :input_dim])
+            dh_prev = dh_prev + dz[:, input_dim:]
 
             if self.trainable:
-                dW_final  += self.states[:, t + 1].T @ grad[:, t]
-                db_final  += np.sum(grad[:, t], axis = 0)
+                dW_final  = dW_final + B.transpose(self.states[:, t + 1]) @ grad[:, t]
+                db_final  = db_final + B.sum(grad[:, t], axis = 0)
 
-                dW_cell   += self.z_tilde[:, t].T @ dcell_in
-                db_cell   += np.sum(dcell_in, axis = 0)
+                dW_cell   = dW_cell + B.transpose(self.z_tilde[:, t]) @ dcell_in
+                db_cell   = db_cell + B.sum(dcell_in, axis = 0)
 
-                dW_reset  += self.z[:, t].T @ dreset_in
-                db_reset  += np.sum(dreset_in, axis = 0)
+                dW_reset  = dW_reset + B.transpose(self.z[:, t]) @ dreset_in
+                db_reset  = db_reset + B.sum(dreset_in, axis = 0)
 
-                dW_update += self.z[:, t].T @ dupdate_in
-                db_update += np.sum(dupdate_in, axis = 0)
+                dW_update = dW_update + B.transpose(self.z[:, t]) @ dupdate_in
+                db_update = db_update + B.sum(dupdate_in, axis = 0)
 
             dstates_next = dh_prev
+
+        next_grad = B.stack(next_grads[::-1], axis = 1)
 
         if self.trainable:
             self.W_update.grad = dW_update

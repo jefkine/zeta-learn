@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
-
 from .base import Layer
+from ztlearn import backend as B
 from ztlearn.activations import ActivationFunction as activation
 
 
@@ -63,7 +62,7 @@ class Dense(Layer):
     def create_parameters(self):
         self.kernel_shape = (self.input_shape[0], self.units)
         self.add_parameter('weights', self.initial_weights(self.kernel_shape))
-        self.add_parameter('bias', np.zeros((1, self.units)))
+        self.add_parameter('bias', B.zeros((1, self.units)))
 
     def forward(self, inputs, training = False):
         self.inputs = inputs
@@ -72,10 +71,10 @@ class Dense(Layer):
 
     def backward(self, grad):
         if self.trainable:
-            self.weights.grad = self.inputs.T @ grad
-            self.bias.grad    = np.sum(grad, axis = 0, keepdims = True)
+            self.weights.grad = B.transpose(self.inputs) @ grad
+            self.bias.grad    = B.sum(grad, axis = 0, keepdims = True)
 
-        return grad @ self.weights.value.T
+        return grad @ B.transpose(self.weights.value)
 
 
 class Dropout(Layer):
@@ -89,8 +88,8 @@ class Dropout(Layer):
 
         if training and 0. < self.drop < 1.:
             keep_prob = (1 - self.drop)
-            # a uniform draw compared to keep_prob is the same bernoulli mask as np.random.binomial, drawn faster
-            self.mask = (np.random.random(inputs.shape) < keep_prob).astype(inputs.dtype) / keep_prob
+            # a uniform draw compared to keep_prob is the bernoulli mask, drawn faster than a binomial draw
+            self.mask = B.dropout_mask(inputs.shape, keep_prob, dtype = B.dtype(inputs))
             return inputs * self.mask
 
         return inputs
@@ -110,14 +109,14 @@ class Flatten(Layer):
 
     @property
     def output_shape(self):
-        return (int(np.prod(self.input_shape)),)
+        return (int(B.prod(self.input_shape)),)
 
     def forward(self, inputs, training = False):
         self.prev_shape = inputs.shape
-        return np.reshape(inputs, (inputs.shape[0], -1))
+        return B.reshape(inputs, (inputs.shape[0], -1))
 
     def backward(self, grad):
-        return np.reshape(grad, self.prev_shape)
+        return B.reshape(grad, self.prev_shape)
 
 
 class UpSampling2D(Layer):
@@ -134,14 +133,14 @@ class UpSampling2D(Layer):
 
     def forward(self, inputs, training = False):
         self.prev_shape = inputs.shape
-        return np.repeat(np.repeat(inputs, self.h_scale, axis = 2), self.w_scale, axis = 3)
+        return B.repeat(B.repeat(inputs, self.h_scale, axis = 2), self.w_scale, axis = 3)
 
     def backward(self, grad):
         batch, depth, height, width = self.prev_shape
-        blocks = grad.reshape(batch, depth, height, self.h_scale, width, self.w_scale)
+        blocks = B.reshape(grad, (batch, depth, height, self.h_scale, width, self.w_scale))
 
         # every input element feeds an h_scale x w_scale block of the output: sum its gradient
-        return blocks.sum(axis = (3, 5))
+        return B.sum(blocks, axis = (3, 5))
 
 
 class Reshape(Layer):
@@ -157,7 +156,7 @@ class Reshape(Layer):
 
     def forward(self, inputs, training = False):
         self.prev_shape = inputs.shape
-        return np.reshape(inputs, (inputs.shape[0],) + self.target_shape)
+        return B.reshape(inputs, (inputs.shape[0],) + self.target_shape)
 
     def backward(self, grad):
-        return np.reshape(grad, self.prev_shape)
+        return B.reshape(grad, self.prev_shape)

@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 
-import numpy as np
-
+from ztlearn import backend as B
 from ztlearn.parameter import Parameter
 from ztlearn.utils import LogIfBusy
 from ztlearn.utils import computebar
@@ -36,24 +35,24 @@ class Perceptron:
         fit_stats = {"train_loss": [], "train_acc": [], "valid_loss": [], "valid_acc": []}
 
         self.weights = Parameter(self.init_method.initialize_weights((inputs.shape[1], targets.shape[1])), 'perceptron/weights')
-        self.bias    = Parameter(np.zeros((1, targets.shape[1])), 'perceptron/bias')
+        self.bias    = Parameter(B.zeros((1, targets.shape[1])), 'perceptron/bias')
         self.optimizer.parameter_states = {} # fresh optimizer state for fresh parameters
 
         for i in range(self.epochs):
-            linear_predictions = inputs.dot(self.weights.value) + self.bias.value
+            linear_predictions = inputs @ self.weights.value + self.bias.value
             predictions        = self.activate.forward(linear_predictions)
 
             loss = self.loss.forward(predictions, targets) + self.regularization.regulate(self.weights.value)
             acc  = self.loss.accuracy(predictions, targets)
 
-            fit_stats["train_loss"].append(np.mean(loss))
-            fit_stats["train_acc"].append(np.mean(acc))
+            fit_stats["train_loss"].append(B.mean(loss))
+            fit_stats["train_acc"].append(B.mean(acc))
 
             # objective gradient carries the 1 / N of the mean loss
             grad = self.activate.backward(linear_predictions, self.loss.backward(predictions, targets))
 
-            self.weights.grad = inputs.T.dot(grad) + self.regularization.derivative(self.weights.value)
-            self.bias.grad    = np.sum(grad, axis = 0, keepdims = True) + self.regularization.derivative(self.bias.value)
+            self.weights.grad = B.transpose(inputs) @ grad + self.regularization.derivative(self.weights.value)
+            self.bias.grad    = B.sum(grad, axis = 0, keepdims = True) + self.regularization.derivative(self.bias.value)
 
             self.optimizer.step([self.weights, self.bias], i)
 
@@ -65,8 +64,8 @@ class Perceptron:
         return fit_stats
 
     def predict(self, inputs):
-        # return self.activate.forward(inputs.dot(self.weights.value) + self.bias.value)
-        return inputs.dot(self.weights.value) + self.bias.value
+        # return self.activate.forward(inputs @ self.weights.value + self.bias.value)
+        return inputs @ self.weights.value + self.bias.value
 
     @property
     def model_weights(self):
