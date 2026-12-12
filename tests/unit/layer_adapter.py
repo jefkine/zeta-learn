@@ -3,21 +3,17 @@
 """
 The one place where the unit tests reach into a layer.
 
-The layer tests call the functions below and never name the layer contract (the
-prepare, forward and backward methods) or a layer's weight attributes. A later change
-to the layer interface then changes this module and not each test.
+The layer tests call the functions below and never name the layer contract (the build,
+forward and backward methods) or a layer's parameter attributes. A later change to the layer
+interface then changes this module and not each test.
 
-Layers apply the optimizer inside the backward pass. A parameter gradient is therefore
-recovered from the update: with plain SGD, a constant learning rate lr (decay disabled)
-and weights W, the gradient is (W_before - W_after) / lr.
+A layer's parameters are Parameter objects. The backward pass sets p.grad and leaves p.value
+alone, so a parameter gradient is read from p.grad.
 """
 
 import numpy as np
 
-from ztlearn.optimizers import SGD
-
-# the arrays each layer class allocates when it is prepared, by attribute name.
-# GRU allocates W_states and b_states but its forward and backward passes never use them.
+# the parameters each layer class creates when it is built, by attribute name (the short name)
 PARAMETERS = {
     'Dense'                : ['weights', 'bias'],
     'Conv2D'               : ['weights', 'bias'],
@@ -26,45 +22,37 @@ PARAMETERS = {
     'BatchNormalization'   : ['gamma', 'beta'],
     'LayerNormalization1D' : ['gamma', 'beta'],
     'RNN'                  : ['W_input', 'W_output', 'W_recur', 'b_input', 'b_output'],
-    'GRU'                  : ['W_update', 'W_reset', 'W_cell', 'W_states', 'W_final',
-                              'b_update', 'b_reset', 'b_cell', 'b_states', 'b_final'],
+    'GRU'                  : ['W_update', 'W_reset', 'W_cell', 'W_final',
+                              'b_update', 'b_reset', 'b_cell', 'b_final'],
     'LSTM'                 : ['W_input', 'W_forget', 'W_output', 'W_cell', 'W_final',
                               'b_input', 'b_forget', 'b_output', 'b_cell', 'b_final']
 }
 
 
 def parameter_names(layer_class_name):
-    """ names of the parameter arrays of a layer class; empty for layers without parameters """
+    """ names of the parameters of a layer class; empty for layers without parameters """
     return list(PARAMETERS.get(layer_class_name, []))
 
 
-def build_layer(layer, input_shape = None, lr = 0., initializer = 'he_uniform', seed = None):
+def build_layer(layer, input_shape = None, initializer = 'he_uniform', seed = None):
     """
-    Prepare a layer for the given per-sample input shape and return it.
+    Build a layer for the given per-sample input shape and return it.
 
-    lr          : constant learning rate of a plain SGD optimizer with decay disabled. A learning
-                  rate of 0 leaves every parameter unchanged by the backward pass.
     initializer : name of the weight initializer.
-    seed        : when given, every parameter array is overwritten in place with uniform values
+    seed        : when given, every parameter value is overwritten in place with uniform values
                   in [-0.5, 0.5) drawn from numpy.random.RandomState(seed), so that biases are
                   not all zero. When None the initializer output is kept as it is.
     """
 
-    if input_shape is not None:
-        layer.input_shape = input_shape
-
     if hasattr(layer, 'weight_initializer'):
         layer.weight_initializer = initializer
 
-    if hasattr(layer, 'weight_optimizer'):
-        layer.weight_optimizer = SGD(lr = lr, decay_lr = False)
-
-    layer.prep_layer()
+    layer.build(input_shape)
 
     if seed is not None:
         rng = np.random.RandomState(seed)
-        for array in parameters(layer).values():
-            array[...] = rng.uniform(-0.5, 0.5, array.shape)
+        for parameter in parameters(layer).values():
+            parameter.value[...] = rng.uniform(-0.5, 0.5, parameter.value.shape)
 
     return layer
 
@@ -75,39 +63,33 @@ def seed_library_random(seed):
 
 
 def parameters(layer):
-    """ the live parameter arrays of a layer, by attribute name """
+    """ the live Parameter objects of a layer, by attribute name """
     return {name: getattr(layer, name) for name in parameter_names(type(layer).__name__)}
 
 
-def forward(layer, inputs, train_mode = True):
+def forward(layer, inputs, training = True):
     """ run the forward pass and return the output """
-    return layer.pass_forward(inputs, train_mode)
+    return layer.forward(inputs, training)
 
 
-def backward(layer, grad, batch_size = 1):
+def backward(layer, grad):
     """ run the backward pass with an upstream gradient and return the gradient for the inputs """
-    return layer.pass_backward(grad, 1, 1, batch_size)
+    return layer.backward(grad)
 
 
-def input_gradient(layer, inputs, grad, train_mode = True):
+def input_gradient(layer, inputs, grad, training = True):
     """ forward on inputs, then backward with grad; the returned input gradient """
-    forward(layer, inputs, train_mode)
-    return backward(layer, grad, inputs.shape[0])
+    forward(layer, inputs, training)
+    return backward(layer, grad)
 
 
-def parameter_gradients(layer, inputs, grad, lr, train_mode = True):
+def parameter_gradients(layer, inputs, grad, training = True):
     """
-    Gradient the layer computed for each parameter, recovered from the SGD update.
-
-    The layer must have been built with the same lr. Returns a dict by attribute name.
-    The parameters of the layer are changed by this call.
+    Gradient the layer computed for each parameter: forward on inputs, backward with grad,
+    then a copy of p.grad by attribute name.
     """
 
-    before = {name: array.copy() for name, array in parameters(layer).items()}
+    forward(layer, inputs, training)
+    backward(layer, grad)
 
-    forward(layer, inputs, train_mode)
-    backward(layer, grad, inputs.shape[0])
-
-    after = parameters(layer)
-
-    return {name: (before[name] - after[name]) / lr for name in before}
+    return {name: np.array(parameter.grad) for name, parameter in parameters(layer).items()}

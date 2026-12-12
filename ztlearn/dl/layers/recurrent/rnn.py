@@ -3,39 +3,32 @@
 import numpy as np
 
 from ..base import Layer
-from ztlearn.utils import clip_gradients as cg
-from ztlearn.initializers import InitializeWeights as init
 from ztlearn.activations import ActivationFunction as activate
-from ztlearn.optimizers import OptimizationFunction as optimizer
 
 
 class RNN(Layer):
 
+    """
+    **Recurrent Neural Network (Elman)**
+
+    h_t = activation(x_t W_input^T + h_(t-1) W_recur^T + b_input),  out_t = h_t W_output^T + b_output.
+    The hidden state starts at zero and is carried between time steps. The backward pass is
+    truncated backpropagation through time: the gradient of the output at step t flows back
+    through at most ``bptt_truncate`` earlier steps.
+
+    References:
+        [1] Finding Structure in Time, Jeffrey L. Elman
+            * [https://crl.ucsd.edu/~elman/Papers/fsit.pdf]
+        [2] RNN tutorial: https://github.com/dennybritz/rnn-tutorial-rnnlm/blob/master/RNNLM.ipynb
+    """
+
     def __init__(self, h_units, activation = None, bptt_truncate = 5, input_shape = None):
         self.h_units       = h_units # number of hidden states
-        self.activation    = activation # should be tanh by default
+        self.activation    = activation # tanh is used inside the layer when None; a name also appends that Activation layer
         self.bptt_truncate = bptt_truncate
         self.input_shape   = input_shape
 
-        self.init_method      = None
-        self.optimizer_kwargs = None
-
-        self.W_input  = None
-        self.W_output = None
-        self.W_recur  = None
-
-        self.b_output = None
-        self.b_input  = None
-
-        self.is_trainable = True
-
-    @property
-    def trainable(self):
-        return self.is_trainable
-
-    @trainable.setter
-    def trainable(self, is_trainable):
-        self.is_trainable = is_trainable
+        self.init_method = None
 
     @property
     def weight_initializer(self):
@@ -46,14 +39,6 @@ class RNN(Layer):
         self.init_method = init_method
 
     @property
-    def weight_optimizer(self):
-        return self.optimizer_kwargs
-
-    @weight_optimizer.setter
-    def weight_optimizer(self, optimizer_kwargs = {}):
-        self.optimizer_kwargs = optimizer_kwargs
-
-    @property
     def layer_activation(self):
         return self.activation
 
@@ -62,84 +47,72 @@ class RNN(Layer):
         self.activation = activation
 
     @property
-    def layer_parameters(self):
-        parameters = [
-            self.W_input,
-            self.W_output,
-            self.W_recur,
-
-            self.b_output,
-            self.b_input
-        ]
-        return sum([np.prod(param.shape) for param in parameters])
-
-    @property
     def output_shape(self):
         return self.input_shape
 
-    def prep_layer(self):
+    def create_parameters(self):
         _, input_dim = self.input_shape
 
-        self.W_input  = init(self.init_method).initialize_weights((self.h_units, input_dim))
-        self.W_output = init(self.init_method).initialize_weights((input_dim, self.h_units))
-        self.W_recur  = init(self.init_method).initialize_weights((self.h_units, self.h_units))
+        self.add_parameter('W_input',  self.initial_weights((self.h_units, input_dim)))
+        self.add_parameter('W_output', self.initial_weights((input_dim, self.h_units)))
+        self.add_parameter('W_recur',  self.initial_weights((self.h_units, self.h_units)))
 
-        self.b_output = np.zeros((input_dim,))
-        self.b_input  = np.zeros((self.h_units,))
+        self.add_parameter('b_input',  np.zeros((self.h_units,)))
+        self.add_parameter('b_output', np.zeros((input_dim,)))
 
-    # implementation based on techniques as seen here: https://github.com/dennybritz/rnn-tutorial-rnnlm/blob/master/RNNLM.ipynb
-    def pass_forward(self, inputs, train_mode = True):
+    def forward(self, inputs, training = False):
         self.inputs = inputs
         batch_size, time_steps, input_dim = inputs.shape
 
         self.state_inputs  = np.zeros((batch_size, time_steps, self.h_units))
-        self.states        = np.zeros((batch_size, time_steps + 1, self.h_units)) # additional(+1) last column containing the final state also set to zero
+        self.states        = np.zeros((batch_size, time_steps + 1, self.h_units)) # states[:, t + 1] is h_t, states[:, 0] is the zero initial state
         self.state_outputs = np.zeros((batch_size, time_steps, input_dim))
 
         for t in range(time_steps):
-            self.state_inputs[:, t]  = (np.dot(inputs[:, t], self.W_input.T) + np.dot(self.states[:, t - 1], self.W_recur.T)) + self.b_input
-            self.states[:, t]        = activate(self.activation).forward(self.state_inputs[:, t])
-            self.state_outputs[:, t] = np.dot(self.states[:, t], self.W_output.T) + self.b_output
-
-        if not train_mode:
-            return activate('softmax').forward(self.state_outputs) # if mode is not training
+            self.state_inputs[:, t]  = inputs[:, t] @ self.W_input.value.T + self.states[:, t] @ self.W_recur.value.T + self.b_input.value
+            self.states[:, t + 1]    = activate(self.activation or 'tanh').forward(self.state_inputs[:, t])
+            self.state_outputs[:, t] = self.states[:, t + 1] @ self.W_output.value.T + self.b_output.value
 
         return self.state_outputs
 
-    # implementation based on techniques as seen here: https://github.com/dennybritz/rnn-tutorial-rnnlm/blob/master/RNNLM.ipynb
-    def pass_backward(self, grad, epoch_num, batch_num, batch_size):
+    def backward(self, grad):
         _, time_steps, _ = grad.shape
-        next_grad        = np.zeros_like(grad)
+        next_grad        = np.zeros(self.inputs.shape)
+        act              = activate(self.activation or 'tanh')
 
-        if self.is_trainable:
+        if self.trainable:
+            dW_input  = np.zeros_like(self.W_input.value)
+            dW_recur  = np.zeros_like(self.W_recur.value)
+            dW_output = np.zeros_like(self.W_output.value)
 
-            dW_input  = np.zeros_like(self.W_input)
-            dW_recur  = np.zeros_like(self.W_recur)
-            dW_output = np.zeros_like(self.W_output)
+            db_input  = np.zeros_like(self.b_input.value)
+            db_output = np.zeros_like(self.b_output.value)
 
-            db_input  = np.zeros_like(self.b_input)
-            db_output = np.zeros_like(self.b_output)
+        for t in np.arange(time_steps)[::-1]: # reversed
+            if self.trainable:
+                dW_output += grad[:, t].T @ self.states[:, t + 1]
+                db_output += np.sum(grad[:, t], axis = 0)
 
-            for t in np.arange(time_steps)[::-1]: # reversed
-                dW_output       += np.dot(grad[:, t].T, self.states[:, t])
-                db_output       += np.sum(grad[:, t], axis = 0)
-                dstate           = np.dot(grad[:, t], self.W_output) * activate(self.activation).backward(self.state_inputs[:, t])
-                next_grad[:, t]  = np.dot(dstate, self.W_input)
+            dstate = act.backward(self.state_inputs[:, t], grad[:, t] @ self.W_output.value)
 
-                for tt in np.arange(max(0, t - self.bptt_truncate), t + 1)[::-1]: # reversed
-                    dW_input += np.dot(dstate.T, self.inputs[:, tt])
-                    dW_recur += np.dot(dstate.T, self.states[:, tt - 1])
+            for tt in np.arange(max(0, t - self.bptt_truncate), t + 1)[::-1]: # reversed
+                if self.trainable:
+                    dW_input += dstate.T @ self.inputs[:, tt]
+                    dW_recur += dstate.T @ self.states[:, tt]
                     db_input += np.sum(dstate, axis = 0)
-                    dstate    = np.dot(dstate, self.W_recur) * activate(self.activation).backward(self.state_inputs[:, tt - 1])
 
-            # optimize weights and bias
-            self.W_input  = optimizer(self.optimizer_kwargs).update(self.W_input,  cg(dW_input), epoch_num, batch_num, batch_size)
-            self.W_output = optimizer(self.optimizer_kwargs).update(self.W_output, cg(dW_output), epoch_num, batch_num, batch_size)
-            self.W_recur  = optimizer(self.optimizer_kwargs).update(self.W_recur,  cg(dW_recur), epoch_num, batch_num, batch_size)
+                next_grad[:, tt] += dstate @ self.W_input.value
 
-            self.b_input  = optimizer(self.optimizer_kwargs).update(self.b_input,  cg(db_input), epoch_num, batch_num, batch_size)
-            self.b_output = optimizer(self.optimizer_kwargs).update(self.b_output, cg(db_output), epoch_num, batch_num, batch_size)
+                if tt == 0:
+                    break
+                dstate = act.backward(self.state_inputs[:, tt - 1], dstate @ self.W_recur.value)
 
-        # endif self.is_trainable
+        if self.trainable:
+            self.W_input.grad  = dW_input
+            self.W_output.grad = dW_output
+            self.W_recur.grad  = dW_recur
+
+            self.b_input.grad  = db_input
+            self.b_output.grad = db_output
 
         return next_grad

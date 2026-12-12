@@ -7,8 +7,21 @@ from .decayers import DecayFunction as decayer
 
 class Optimizer(object):
 
+    """
+    The base of every optimizer. ``step`` updates the trainable parameters that have a gradient.
+    The state of an optimizer (moments, velocities, caches) and the step count are kept inside
+    the optimizer, per ``Parameter.name``. Subclasses implement ``update_rule``.
+    """
+
+    owner = None # the model this optimizer was compiled into, if any
+
     def __init__(self, **kwargs):
         self.__dict__.update(kwargs)
+        self.parameter_states = {} # Parameter.name -> {'t': step count, 'state': dict of arrays}
+
+    @property
+    def optimization_name(self):
+        return self.__class__.__name__
 
     def get_learning_rate(self, current_epoch):
         self.min_lr     = self.min_lr     if hasattr(self, 'min_lr')     else 0
@@ -17,26 +30,69 @@ class Optimizer(object):
         self.decay_func = self.decay_func if hasattr(self, 'decay_func') else 'inverse'
         self.decay_lr   = self.decay_lr   if hasattr(self, 'decay_lr')   else True
 
-        if self.decay_lr is False: return self.lr
+        if self.decay_lr is False: return float(self.lr)
 
-        if current_epoch == 1: return self.lr
+        if current_epoch == 1: return float(self.lr)
 
         if hasattr(self, 'step_size') and isinstance(self.step_size, (int, np.integer)):
 
-            return decayer(self.lr,
-                                    self.decay_func,
-                                    self.decay_rate,
-                                    current_epoch,
-                                    self.min_lr,
-                                    self.max_lr,
-                                    self.step_size).decompose
+            return float(decayer(self.lr,
+                                          self.decay_func,
+                                          self.decay_rate,
+                                          current_epoch,
+                                          self.min_lr,
+                                          self.max_lr,
+                                          self.step_size).decompose)
 
-        return decayer(self.lr,
-                                self.decay_func,
-                                self.decay_rate,
-                                current_epoch,
-                                self.min_lr,
-                                self.max_lr).decompose
+        return float(decayer(self.lr,
+                                      self.decay_func,
+                                      self.decay_rate,
+                                      current_epoch,
+                                      self.min_lr,
+                                      self.max_lr).decompose)
+
+    def update_rule(self, value, grad, state, step_count, lr):
+        """
+        The update of one parameter. Returns (new value, new state dict) and changes neither
+        ``value`` nor ``state``.
+        """
+        raise NotImplementedError
+
+    def step(self, parameters, epoch_num = 0):
+        """
+        Update every parameter that is trainable and has a gradient. State and step count are
+        kept per parameter name; skipped parameters keep both. ``p.grad`` is left as it is.
+        Raises ValueError, before anything is updated, for duplicate names or a gradient whose
+        shape differs from the value's.
+        """
+
+        parameters = list(parameters)
+        seen       = set()
+        for p in parameters:
+            if p.name in seen:
+                raise ValueError('optimizer step: two parameters are named {!r}'.format(p.name))
+            seen.add(p.name)
+
+            if p.grad is not None and np.shape(p.grad) != np.shape(p.value):
+                raise ValueError('optimizer step: gradient of {!r} has shape {} but its value has shape {}'.format(
+                                  p.name, np.shape(p.grad), np.shape(p.value)))
+
+        lr      = self.get_learning_rate(epoch_num)
+        updates = []
+        for p in parameters:
+            if not p.trainable or p.grad is None:
+                continue
+
+            record     = self.parameter_states.get(p.name, {'t': 0, 'state': {}})
+            step_count = record['t'] + 1
+            new_value, new_state = self.update_rule(np.asarray(p.value), np.asarray(p.grad), record['state'], step_count, lr)
+
+            updates.append((p, new_value, {'t': step_count, 'state': new_state}))
+
+        # commit only after every update was computed
+        for p, new_value, new_record in updates:
+            p.value                       = new_value
+            self.parameter_states[p.name] = new_record
 
 
 class GD:
@@ -87,17 +143,8 @@ class SGD(Optimizer):
         super(SGD, self).__init__(**kwargs)
         self.lr = kwargs['lr'] if 'lr' in kwargs else 0.01
 
-    def update(self, weights, grads, epoch_num, batch_num, batch_size):
-        self.weights = weights
-        self.grads   = grads
-
-        self.weights -= np.multiply(super(SGD, self).get_learning_rate(epoch_num), self.grads)
-
-        return self.weights
-
-    @property
-    def optimization_name(self):
-        return self.__class__.__name__
+    def update_rule(self, value, grad, state, step_count, lr):
+        return value - lr * grad, {}
 
 
 class SGDMomentum(Optimizer):
@@ -131,27 +178,12 @@ class SGDMomentum(Optimizer):
     def __init__(self, **kwargs):
         super(SGDMomentum, self).__init__(**kwargs)
         self.lr       = kwargs['lr']       if 'lr'       in kwargs else 0.01
-        self.momentum = kwargs['momentum'] if 'momemtum' in kwargs else 0.1
-        self.velocity = None
+        self.momentum = kwargs['momentum'] if 'momentum' in kwargs else 0.1
 
-    def update(self, weights, grads, epoch_num, batch_num, batch_size):
-        self.weights = weights
-        self.grads   = grads
+    def update_rule(self, value, grad, state, step_count, lr):
+        velocity = self.momentum * state.get('velocity', 0.) - lr * grad
 
-        if self.velocity is None:
-            self.velocity = np.zeros_like(self.weights)
-
-        self.velocity  = np.subtract(
-                            np.multiply(self.momentum, self.velocity),
-                            np.multiply(super(SGDMomentum, self).get_learning_rate(epoch_num), self.grads)
-                         )
-        self.weights  += self.velocity
-
-        return self.weights
-
-    @property
-    def optimization_name(self):
-        return self.__class__.__name__
+        return value + velocity, {'velocity': velocity}
 
 
 class Adam(Optimizer):
@@ -183,37 +215,15 @@ class Adam(Optimizer):
         self.epsilon = kwargs['epsilon'] if 'epsilon' in kwargs else 1e-8
         self.beta1   = kwargs['beta1']   if 'beta1'   in kwargs else 0.9
         self.beta2   = kwargs['beta2']   if 'beta2'   in kwargs else 0.999
-        self.m       = None
-        self.v       = None
-        self.t       = 1
 
-    def update(self, weights, grads, epoch_num, batch_num, batch_size):
-        self.weights = weights
-        self.grads   = grads
-        self.t       = batch_num
+    def update_rule(self, value, grad, state, step_count, lr):
+        m = self.beta1 * state.get('m', 0.) + (1 - self.beta1) * grad
+        v = self.beta2 * state.get('v', 0.) + (1 - self.beta2) * np.square(grad)
 
-        if self.m is None:
-            self.m = np.zeros_like(self.weights)
+        m_hat = m / (1 - np.power(self.beta1, step_count))
+        v_hat = v / (1 - np.power(self.beta2, step_count))
 
-        if self.v is None:
-            self.v = np.zeros_like(self.weights)
-
-        self.m = np.multiply(self.beta1, self.m) + np.multiply((1 - self.beta1), self.grads)
-        m_hat  = np.true_divide(self.m, (1 - np.power(self.beta1, self.t)))
-
-        self.v = np.multiply(self.beta2, self.v)  + np.multiply((1 - self.beta2), np.square(self.grads))
-        v_hat  = np.true_divide(self.v, (1 - np.power(self.beta2, self.t)))
-
-        self.weights -= np.true_divide(
-                           np.multiply(super(Adam, self).get_learning_rate(epoch_num), m_hat),
-                           (np.sqrt(v_hat) + self.epsilon)
-                        )
-
-        return self.weights
-
-    @property
-    def optimization_name(self):
-        return self.__class__.__name__
+        return value - lr * m_hat / (np.sqrt(v_hat) + self.epsilon), {'m': m, 'v': v}
 
 
 class Adamax(Optimizer):
@@ -247,34 +257,14 @@ class Adamax(Optimizer):
         self.epsilon = kwargs['epsilon'] if 'epsilon' in kwargs else 1e-8
         self.beta1   = kwargs['beta1']   if 'beta1'   in kwargs else 0.9
         self.beta2   = kwargs['beta2']   if 'beta2'   in kwargs else 0.999
-        self.m       = None
-        self.u       = None
-        self.t       = 1
 
-    def update(self, weights, grads, epoch_num, batch_num, batch_size):
-        self.weights = weights
-        self.grads   = np.true_divide(grads, batch_size)
-        self.t       = batch_num
+    def update_rule(self, value, grad, state, step_count, lr):
+        m = self.beta1 * state.get('m', 0.) + (1 - self.beta1) * grad
+        u = np.maximum(self.beta2 * state.get('u', 0.), np.abs(grad))
 
-        if self.m is None:
-            self.m = np.zeros_like(self.weights)
+        lr_t = lr / (1 - np.power(self.beta1, step_count))
 
-        if self.u is None:
-            self.u = np.zeros_like(self.weights)
-
-        lr_t = np.true_divide(super(Adamax, self).get_learning_rate(epoch_num),
-                              1. - np.power(self.beta1, self.t))
-
-        m_hat = np.multiply(self.beta1, self.m) + np.multiply((1. - self.beta1), self.grads)
-        u_hat = np.maximum(np.multiply(self.beta2, self.u), np.abs(self.grads))
-
-        self.weights -= np.true_divide(np.multiply(lr_t, m_hat), (u_hat + self.epsilon))
-
-        return self.weights
-
-    @property
-    def optimization_name(self):
-        return self.__class__.__name__
+        return value - lr_t * m / (u + self.epsilon), {'m': m, 'u': u}
 
 
 class AdaGrad(Optimizer):
@@ -303,26 +293,11 @@ class AdaGrad(Optimizer):
         super(AdaGrad, self).__init__(**kwargs)
         self.lr      = kwargs['lr']      if 'lr'      in kwargs else 0.01
         self.epsilon = kwargs['epsilon'] if 'epsilon' in kwargs else 1e-8
-        self.cache   = None
 
-    def update(self, weights, grads, epoch_num, batch_num, batch_size):
-        self.weights = weights
-        self.grads   = np.true_divide(grads, batch_size)
+    def update_rule(self, value, grad, state, step_count, lr):
+        cache = state.get('cache', 0.) + np.square(grad)
 
-        if self.cache is None:
-            self.cache = np.zeros_like(self.grads)
-
-        self.cache   += np.square(self.grads)
-        self.weights -= np.multiply(
-                            super(AdaGrad, self).get_learning_rate(epoch_num),
-                            np.true_divide(self.grads, np.sqrt(self.cache) + self.epsilon)
-                        )
-
-        return self.weights
-
-    @property
-    def optimization_name(self):
-        return self.__class__.__name__
+        return value - lr * grad / (np.sqrt(cache) + self.epsilon), {'cache': cache}
 
 
 class Adadelta(Optimizer):
@@ -353,34 +328,15 @@ class Adadelta(Optimizer):
         self.lr      = kwargs['lr']      if 'lr'      in kwargs else 1.0
         self.epsilon = kwargs['epsilon'] if 'epsilon' in kwargs else 1e-6
         self.rho     = kwargs['rho']     if 'rho'     in kwargs else 0.9
-        self.cache   = None
-        self.delta   = None
 
-    def update(self, weights, grads, epoch_num, batch_num, batch_size):
-        self.weights = weights
-        self.grads   = np.true_divide(grads, batch_size) # grads
+    def update_rule(self, value, grad, state, step_count, lr):
+        cache = self.rho * state.get('cache', 0.) + (1 - self.rho) * np.square(grad)
+        delta = state.get('delta', 0.)
 
-        if self.cache is None:
-            self.cache = np.zeros_like(self.weights)
+        update = np.sqrt(delta + self.epsilon) / np.sqrt(cache + self.epsilon) * grad
+        delta  = self.rho * delta + (1 - self.rho) * np.square(update)
 
-        if self.delta is None:
-            self.delta = np.zeros_like(self.weights)
-
-        self.cache = np.multiply(self.rho, self.cache) + np.multiply(1 - self.rho, np.square(self.grads))
-
-        RMSE_grad  = np.sqrt(self.cache + self.epsilon)
-        RMSE_delta = np.sqrt(self.delta + self.epsilon)
-
-        update = np.multiply(self.grads, np.true_divide(RMSE_delta, RMSE_grad))
-
-        self.weights -= np.multiply(super(Adadelta, self).get_learning_rate(epoch_num), update)
-        self.delta    = np.multiply(self.rho, self.delta) + np.multiply((1 - self.rho), np.square(update))
-
-        return self.weights
-
-    @property
-    def optimization_name(self):
-        return self.__class__.__name__
+        return value - lr * update, {'cache': cache, 'delta': delta}
 
 
 class RMSprop(Optimizer):
@@ -410,23 +366,11 @@ class RMSprop(Optimizer):
         self.lr      = kwargs['lr']      if 'lr'      in kwargs else 0.001
         self.epsilon = kwargs['epsilon'] if 'epsilon' in kwargs else 1e-6
         self.rho     = kwargs['rho']     if 'rho'     in kwargs else 0.9
-        self.cache   = None
 
-    def update(self, weights, grads, epoch_num, batch_num, batch_size):
-        self.weights = weights
-        self.grads   = np.true_divide(grads, batch_size) # grads
+    def update_rule(self, value, grad, state, step_count, lr):
+        cache = self.rho * state.get('cache', 0.) + (1 - self.rho) * np.square(grad)
 
-        if self.cache is None:
-            self.cache = np.zeros_like(self.weights)
-
-        self.cache    = np.multiply(self.rho, np.multiply(self.cache + (1 - self.rho), np.square(self.grads)))
-        self.weights -= np.multiply(self.lr, np.true_divide(self.grads, (np.sqrt(self.cache) + self.epsilon)))
-
-        return self.weights
-
-    @property
-    def optimization_name(self):
-        return self.__class__.__name__
+        return value - lr * grad / (np.sqrt(cache) + self.epsilon), {'cache': cache}
 
 
 class NesterovAcceleratedGradient(Optimizer):
@@ -457,32 +401,13 @@ class NesterovAcceleratedGradient(Optimizer):
     def __init__(self, **kwargs):
         super(NesterovAcceleratedGradient, self).__init__(**kwargs)
         self.lr            = kwargs['lr']       if 'lr'       in kwargs else 0.001
-        self.momentum      = kwargs['momentum'] if 'momemtum' in kwargs else 0.9
-        self.velocity_prev = None
-        self.velocity      = None
+        self.momentum      = kwargs['momentum'] if 'momentum' in kwargs else 0.9
 
-    def update(self, weights, grads, epoch_num, batch_num, batch_size):
-        self.weights = weights
-        self.grads   = grads
+    def update_rule(self, value, grad, state, step_count, lr):
+        velocity_prev = state.get('velocity', 0.)
+        velocity      = self.momentum * velocity_prev - lr * grad
 
-        if self.velocity_prev is None:
-            self.velocity_prev = np.zeros_like(self.weights)
-
-        if self.velocity is None:
-            self.velocity = np.zeros_like(self.weights)
-
-        self.velocity_prev  = self.velocity
-        self.velocity       = np.subtract(
-                                 np.multiply(self.momentum, self.velocity),
-                                 np.multiply(super(NesterovAcceleratedGradient, self).get_learning_rate(epoch_num), self.grads)
-                              )
-        self.weights       += np.multiply(-self.momentum, self.velocity_prev) + np.multiply(1 + self.momentum, self.velocity)
-
-        return self.weights
-
-    @property
-    def optimization_name(self):
-        return self.__class__.__name__
+        return value - self.momentum * velocity_prev + (1 + self.momentum) * velocity, {'velocity': velocity}
 
 
 class OptimizationFunction:
@@ -498,31 +423,30 @@ class OptimizationFunction:
         'nestrov'      : NesterovAcceleratedGradient
     }
 
-    def __init__(self, optimizer_kwargs):
+    @classmethod
+    def resolve(cls, spec):
+        """
+        Turn a specification into an Optimizer: an instance is returned as it is, a registry name
+        or a register_opt dict gives a new instance, and {} or None gives a default SGD.
+        """
 
-        # 1. using class types: check if optimizer_kwargs is an instance of any of the classes in _optimizers.values dict
-        if any(isinstance(optimizer_kwargs, cls_type) for cls_type in list(self._optimizers.values())):
-            import copy
-            self.optimization_func = copy.copy(optimizer_kwargs)
+        if isinstance(spec, Optimizer):
+            return spec
 
-        # 2. using string types: check if optimizer_kwargs is an instance of any of type string and is in _optimizers.keys dict
-        elif any(isinstance(optimizer_kwargs, str) for cls_type in list(self._optimizers.keys())):
-            if optimizer_kwargs not in self._optimizers.keys():
-                raise Exception('Optimization function must be either one of the following: {}.'.format(', '.join(self._optimizers.keys())))
-            self.optimization_func = self._optimizers[optimizer_kwargs]()
+        if spec is None or (isinstance(spec, dict) and not spec):
+            return SGD()
 
-        # 3. using kwargs: we have a dictionary of keyword arguments from the register_opt func
-        else:
-            if optimizer_kwargs['optimizer_name'] not in self._optimizers.keys():
-                raise Exception('Optimization function must be either one of the following: {}.'.format(', '.join(self._optimizers.keys())))
-            self.optimization_func = self._optimizers[optimizer_kwargs['optimizer_name']](**optimizer_kwargs)
+        if isinstance(spec, str):
+            if spec not in cls._optimizers:
+                raise Exception('Optimization function must be either one of the following: {}.'.format(', '.join(cls._optimizers.keys())))
+            return cls._optimizers[spec]()
 
-    @property
-    def name(self):
-        return self.optimization_func.optimization_name
+        if isinstance(spec, dict):
+            if spec.get('optimizer_name') not in cls._optimizers:
+                raise Exception('Optimization function must be either one of the following: {}.'.format(', '.join(cls._optimizers.keys())))
+            return cls._optimizers[spec['optimizer_name']](**spec)
 
-    def update(self, weights, grads, epoch_num, batch_num, batch_size):
-        return self.optimization_func.update(weights, grads, epoch_num, batch_num, batch_size)
+        raise TypeError('optimizer must be an Optimizer instance, a name, a register_opt dict or None, got {}'.format(type(spec).__name__))
 
 
 def register_opt(**kwargs):

@@ -21,7 +21,7 @@ model = Sequential()
 model.add(Dense(512, activation = 'relu', input_shape = (784,)))
 model.add(Dropout(0.3))
 model.add(BatchNormalization())
-model.add(Dense(10, activation = 'relu')) # 10 digits classes
+model.add(Dense(10, activation = 'softmax')) # 10 digits classes
 model.compile(loss = 'cce', optimizer = Adam())
 
 model.summary()

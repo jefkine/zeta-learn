@@ -54,11 +54,11 @@ def shuffle_data(input_data, input_label, random_seed = None):
     """ perfom randomized shuffle on a given input dataset """
     assert input_data.shape[0] == input_label.shape[0], 'input data and label sizes do not match!'
 
-    if random_seed is not None: # confirm that random seed has been set
-        np.random.seed(random_seed)
+    # a given seed uses its own generator; the global numpy generator is left alone
+    generator = np.random if random_seed is None else np.random.RandomState(random_seed)
 
     indices = np.arange(input_data.shape[0])
-    np.random.shuffle(indices)
+    generator.shuffle(indices)
 
     return input_data[indices], input_label[indices]
 

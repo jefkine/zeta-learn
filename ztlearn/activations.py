@@ -319,7 +319,7 @@ class SoftPlus:
             numpy.array: the output of the SoftPlus derivative applied to the input
         """
 
-        return Sigmoid().activation(input_signal)
+        return Sigmoid({}).activation(input_signal)
 
     @property
     def activation_name(self):
@@ -366,21 +366,22 @@ class Softmax:
 
         return probs / np.sum(probs, axis = -1, keepdims = True)
 
-    def derivative(self, input_signal):
+    def backward(self, input_signal, grad):
 
         """
-        Softmax derivative applied to input provided
+        Softmax gradient applied to the upstream gradient provided: the full Jacobian along the last axis
 
         Args:
             input_signal (numpy.array): the input numpy array
+            grad         (numpy.array): the gradient with respect to the softmax output
 
         Returns:
-            numpy.array: the output of the Softmax derivative applied to the input
+            numpy.array: the gradient with respect to the input signal
         """
 
         output_signal = self.activation(input_signal)
 
-        return np.multiply(output_signal, 1 - output_signal)
+        return output_signal * (grad - np.sum(grad * output_signal, axis = -1, keepdims = True))
 
     @property
     def activation_name(self):
@@ -538,7 +539,7 @@ class Linear:
             numpy.array: the output of the Linear derivative applied to the input
         """
 
-        return np.eye(input_signal.shape[0], input_signal.shape[1], dtype = np.float32)
+        return np.ones_like(input_signal, dtype = np.float64)
 
     @property
     def activation_name(self):
@@ -571,8 +572,11 @@ class ActivationFunction:
         return self.activation_func.activation_name
 
     def forward(self, input_signal):
-        return self.activation_func.activation(input_signal) # returns tuples
+        return self.activation_func.activation(input_signal)
 
-    def backward(self, input_signal, epoch_num = None, batch_num = None, batch_size = None):
-        # epoch_num, batch_num and batch_size are accepted for a uniform layer interface but are not used by any activation yet
-        return self.activation_func.derivative(input_signal)
+    def backward(self, input_signal, grad):
+        # activations with a full Jacobian (softmax) define backward; the others are elementwise
+        if hasattr(self.activation_func, 'backward'):
+            return self.activation_func.backward(input_signal, grad)
+
+        return grad * self.activation_func.derivative(input_signal)

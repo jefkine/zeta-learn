@@ -13,11 +13,11 @@ class KMeans:
     def _initialize_centroids(self, inputs):
         self.n_samples, self.n_features = np.shape(inputs)
 
-        if self.random_state is not None:
-            np.random.seed(self.random_state)
+        # a given random_state uses its own generator; the global numpy generator is left alone
+        generator = np.random if self.random_state is None else np.random.RandomState(self.random_state)
 
         # get random indices for centroid and use them to initialize centroids
-        centroid_indices = np.random.choice(range(self.n_samples), self.n_clusters)
+        centroid_indices = generator.choice(range(self.n_samples), self.n_clusters)
         self.centroids   = inputs[centroid_indices].T
 
         # stack inputs to form a tensor of dim [self.n_samples, self.n_features, self.n_clusters]

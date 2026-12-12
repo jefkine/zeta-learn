@@ -3,7 +3,6 @@
 import numpy as np
 
 from .base import Layer
-from ztlearn.optimizers import OptimizationFunction as optimizer
 
 
 class BatchNormalization(Layer):
@@ -26,50 +25,43 @@ class BatchNormalization(Layer):
         self.eps      = eps
         self.momentum = momentum
 
-        self.running_var      = None
-        self.running_mean     = None
-        self.optimizer_kwargs = None
-
-        self.is_trainable = True
-
-    @property
-    def trainable(self):
-        return self.is_trainable
-
-    @trainable.setter
-    def trainable(self, is_trainable):
-        self.is_trainable = is_trainable
-
-    @property
-    def weight_optimizer(self):
-        return self.optimizer_kwargs
-
-    @weight_optimizer.setter
-    def weight_optimizer(self, optimizer_kwargs = {}):
-        self.optimizer_kwargs = optimizer_kwargs
-
-    @property
-    def layer_parameters(self):
-        return sum([np.prod(param.shape) for param in [self.gamma, self.beta]])
+        self.running_var  = None
+        self.running_mean = None
 
     @property
     def output_shape(self):
         return self.input_shape
 
-    def prep_layer(self):
-        self.gamma = np.ones(self.input_shape)
-        self.beta  = np.zeros(self.input_shape)
+    def create_parameters(self):
+        # one gamma and beta per feature (rank 1 input) or per channel (rank 3 input)
+        feature_shape = (self.input_shape[0],)
 
-    def pass_forward(self, inputs, train_mode = True, **kwargs):
+        self.add_parameter('gamma', np.ones(feature_shape))
+        self.add_parameter('beta',  np.zeros(feature_shape))
+
+        self.running_var  = None
+        self.running_mean = None
+
+    def reduce_axes(self, inputs):
+        return (0,) if inputs.ndim == 2 else (0, 2, 3)
+
+    def broadcast(self, vector, inputs):
+        """ reshape a per feature (channel) vector so that it broadcasts against inputs """
+        return vector if inputs.ndim == 2 else vector.reshape(1, -1, 1, 1)
+
+    def forward(self, inputs, training = False):
+        axes = self.reduce_axes(inputs)
+
         if self.running_var is None:
-            self.running_var = np.var(inputs, axis = 0)
+            self.running_var = np.var(inputs, axis = axes)
 
         if self.running_mean is None:
-            self.running_mean = np.mean(inputs, axis = 0)
+            self.running_mean = np.mean(inputs, axis = axes)
 
-        if train_mode and self.is_trainable:
-            self.var  = np.var(inputs, axis = 0)
-            self.mean = np.mean(inputs, axis = 0)
+        self.batch_stats = bool(training and self.trainable)
+        if self.batch_stats:
+            self.var  = np.var(inputs, axis = axes)
+            self.mean = np.mean(inputs, axis = axes)
 
             self.running_var  = self.momentum * self.running_var  + (1 - self.momentum) * self.var
             self.running_mean = self.momentum * self.running_mean + (1 - self.momentum) * self.mean
@@ -77,28 +69,28 @@ class BatchNormalization(Layer):
             self.var  = self.running_var
             self.mean = self.running_mean
 
-        self.input_mean = inputs - self.mean
-        self.inv_stddev = np.reciprocal(np.sqrt(self.var + self.eps))
+        self.input_mean = inputs - self.broadcast(self.mean, inputs)
+        self.inv_stddev = self.broadcast(np.reciprocal(np.sqrt(self.var + self.eps)), inputs)
         self.input_norm = self.input_mean * self.inv_stddev
 
-        return self.gamma * self.input_norm + self.beta
+        return self.broadcast(self.gamma.value, inputs) * self.input_norm + self.broadcast(self.beta.value, inputs)
 
-    def pass_backward(self, grad, epoch_num, batch_num, batch_size):
-        dinput_norm = grad * self.gamma
+    def backward(self, grad):
+        axes        = self.reduce_axes(grad)
+        dinput_norm = grad * self.broadcast(self.gamma.value, grad)
 
-        if self.is_trainable:
+        if self.trainable:
+            self.beta.grad  = np.sum(grad, axis = axes)
+            self.gamma.grad = np.sum(grad * self.input_norm, axis = axes)
 
-            dbeta  = np.sum(grad, axis = 0)
-            dgamma = np.sum(grad * self.input_norm, axis = 0)
+        if not self.batch_stats:
+            # inference statistics are constants
+            return dinput_norm * self.inv_stddev
 
-            self.gamma = optimizer(self.weight_optimizer).update(self.gamma, dgamma, epoch_num, batch_num, batch_size)
-            self.beta  = optimizer(self.weight_optimizer).update(self.beta, dbeta, epoch_num, batch_num, batch_size)
+        count = grad.size // self.gamma.value.size
 
-        # endif self.is_trainable
-
-        dinput = np.divide(1., grad.shape[0]) * self.inv_stddev * (grad.shape[0] * dinput_norm - np.sum(dinput_norm, axis = 0) - self.input_norm * np.sum(dinput_norm * self.input_norm, axis = 0))
-
-        return dinput
+        return self.inv_stddev * (dinput_norm - np.sum(dinput_norm, axis = axes, keepdims = True) / count
+                                              - self.input_norm * np.sum(dinput_norm * self.input_norm, axis = axes, keepdims = True) / count)
 
 
 class LayerNormalization1D(Layer):
@@ -119,36 +111,17 @@ class LayerNormalization1D(Layer):
     """
 
     def __init__(self, eps = 1e-5):
-        self.eps              = eps
-        self.optimizer_kwargs = None
-
-        self.is_trainable = True
-
-    @property
-    def trainable(self):
-        return self.is_trainable
-
-    @trainable.setter
-    def trainable(self, is_trainable):
-        self.is_trainable = is_trainable
-
-    @property
-    def weight_optimizer(self):
-        return self.optimizer_kwargs
-
-    @weight_optimizer.setter
-    def weight_optimizer(self, optimizer_kwargs = {}):
-        self.optimizer_kwargs = optimizer_kwargs
+        self.eps = eps
 
     @property
     def output_shape(self):
         return self.input_shape
 
-    def prep_layer(self):
-        self.gamma = np.ones(self.input_shape) # * 0.2 (reduce gamma to 0.2 incase of NaNs)
-        self.beta  = np.zeros(self.input_shape)
+    def create_parameters(self):
+        self.add_parameter('gamma', np.ones(self.input_shape)) # * 0.2 (reduce gamma to 0.2 incase of NaNs)
+        self.add_parameter('beta',  np.zeros(self.input_shape))
 
-    def pass_forward(self, inputs, train_mode = True, **kwargs):
+    def forward(self, inputs, training = False):
         self.mean = np.mean(inputs, axis = -1, keepdims = True)
         self.std  = np.std(inputs,  axis = -1, keepdims = True)
 
@@ -156,21 +129,17 @@ class LayerNormalization1D(Layer):
         self.inv_stddev = np.reciprocal(self.std + self.eps)
         self.input_norm = self.input_mean * self.inv_stddev
 
-        return self.input_norm * self.gamma + self.beta
+        return self.input_norm * self.gamma.value + self.beta.value
 
-    def pass_backward(self, grad, epoch_num, batch_num, batch_size):
-        dinput_norm = grad * self.gamma
+    def backward(self, grad):
+        dinput_norm = grad * self.gamma.value
 
-        if self.is_trainable:
+        if self.trainable:
+            self.beta.grad  = np.sum(grad, axis = 0)
+            self.gamma.grad = np.sum(grad * self.input_norm, axis = 0)
 
-            dbeta  = np.sum(grad, axis = 0)
-            dgamma = np.sum(grad * self.input_norm, axis = 0)
+        # norm = (x - mean) / (std + eps): differentiate through the mean and through the std
+        dmean_term = dinput_norm - np.mean(dinput_norm, axis = -1, keepdims = True)
+        dstd_term  = self.input_mean * np.mean(dinput_norm * self.input_mean, axis = -1, keepdims = True) * self.inv_stddev / self.std
 
-            self.gamma = optimizer(self.weight_optimizer).update(self.gamma, dgamma, epoch_num, batch_num, batch_size)
-            self.beta  = optimizer(self.weight_optimizer).update(self.beta, dbeta, epoch_num, batch_num, batch_size)
-
-        # endif self.is_trainable
-
-        dinput = np.divide(1., grad.shape[0]) * self.inv_stddev * (grad.shape[0] * dinput_norm - np.sum(dinput_norm, axis = 0) - self.input_norm * np.sum(dinput_norm * self.input_norm, axis = 0))
-
-        return dinput
+        return self.inv_stddev * (dmean_term - dstd_term)

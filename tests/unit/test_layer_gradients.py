@@ -7,7 +7,7 @@ The scalar differentiated is sum(output * R) for a fixed random array R, so the 
 gradient handed to the backward pass is R and every output element has its own weight.
 
 Exemptions:
-  * ConvToeplitzMat has no backward pass, so it has no gradient test.
+  * ConvToeplitzMat has no backward pass (it raises NotImplementedError), so it has no gradient test.
   * Embedding takes integer token indices, so it has parameter-gradient tests only.
   * the abstract Layer and the Conv and Pool base classes are not tested directly.
 """
@@ -48,47 +48,9 @@ LAYER_CASES = {
     'Embedding'            : (lambda: Embedding(VOCAB_SIZE, 3, input_length = 4),                  (4,),      2, 1.0)
 }
 
-# Strict expected failures. Each entry was run and seen to fail; the library line behind it is
-# given in KNOWN_FAILURES.md. KNOWN-BUG is one of the eight bugs of the refactor spec, UNLISTED
-# is any other library defect.
-CONVLOOP_FORWARD = 'UNLISTED: ConvLoop2D forward assigns a (1,) bias slice to a scalar output element, which numpy 2.5 rejects (convolutional.py:232).'
-RECURRENT_BACKWARD = {
-    'RNN'  : 'UNLISTED: RNN input gradient keeps only the local term of each step and drops the path through the recurrent state (rnn.py:127).',
-    'GRU'  : 'UNLISTED: GRU forward feeds the gates a hidden state that is always zero and backward applies activation derivatives to activated values (gru.py:126, 188-202).',
-    'LSTM' : 'UNLISTED: LSTM forward feeds the gates a hidden state that is always zero and backward applies gate derivatives to activated values (lstm.py:141, 197-214).'
-}
+INPUT_GRADIENT_CASES = [pytest.param(name, id = name) for name in LAYER_CASES if name != 'Embedding']
 
-INPUT_XFAIL = {
-    'UpSampling2D'         : 'KNOWN-BUG: UpSampling2D backward keeps one gradient element per block and drops the rest (core.py:233).',
-    'ConvLoop2D'           : CONVLOOP_FORWARD,
-    'LayerNormalization1D' : 'UNLISTED: LayerNormalization1D backward uses batch-axis statistics although forward normalizes over the last axis (normalization.py:174).',
-    'RNN'                  : RECURRENT_BACKWARD['RNN'],
-    'GRU'                  : RECURRENT_BACKWARD['GRU'],
-    'LSTM'                 : RECURRENT_BACKWARD['LSTM']
-}
-
-PARAMETER_XFAIL = {
-    'ConvLoop2D-weights'  : CONVLOOP_FORWARD,
-    'ConvLoop2D-bias'     : CONVLOOP_FORWARD,
-    'Embedding-weights'   : 'UNLISTED: Embedding backward builds a (batch, input_dim) weight gradient instead of (input_dim, output_dim) (embedding.py:87).'
-}
-for _attribute in ('W_update', 'W_reset', 'W_cell', 'b_update', 'b_reset', 'b_cell'):
-    PARAMETER_XFAIL['GRU-' + _attribute] = RECURRENT_BACKWARD['GRU']
-for _attribute in ('W_input', 'W_forget', 'W_output', 'W_cell', 'b_input', 'b_forget', 'b_output', 'b_cell'):
-    PARAMETER_XFAIL['LSTM-' + _attribute] = RECURRENT_BACKWARD['LSTM']
-
-
-def mark(case_id, table):
-    if case_id in table:
-        return [pytest.mark.xfail(strict = True, reason = table[case_id])]
-    return []
-
-
-INPUT_GRADIENT_CASES = [pytest.param(name, id = name, marks = mark(name, INPUT_XFAIL))
-                        for name in LAYER_CASES if name != 'Embedding']
-
-PARAMETER_CASES = [pytest.param(name, attribute, id = '{}-{}'.format(name, attribute),
-                                marks = mark('{}-{}'.format(name, attribute), PARAMETER_XFAIL))
+PARAMETER_CASES = [pytest.param(name, attribute, id = '{}-{}'.format(name, attribute))
                    for name in LAYER_CASES for attribute in adapter.parameter_names(name)]
 
 
@@ -115,9 +77,7 @@ def make_upstream(layer, inputs, name):
 def test_input_gradient(name):
     factory, shape, inputs = make_data(name)
 
-    # a learning rate of 0 leaves the parameters unchanged, so the backward pass is not
-    # affected by the update order (that bug has its own test in test_known_bugs.py)
-    layer    = adapter.build_layer(factory(), shape, lr = 0., seed = PARAM_SEED)
+    layer    = adapter.build_layer(factory(), shape, seed = PARAM_SEED)
     upstream = make_upstream(layer, inputs, name)
 
     def scalar():
@@ -136,16 +96,70 @@ def test_input_gradient(name):
 def test_parameter_gradient(name, attribute):
     factory, shape, inputs = make_data(name)
 
-    layer    = adapter.build_layer(factory(), shape, lr = 1., seed = PARAM_SEED)
+    layer    = adapter.build_layer(factory(), shape, seed = PARAM_SEED)
     upstream = make_upstream(layer, inputs, name)
 
     def scalar():
         adapter.seed_library_random(DRAW_SEED)
         return float(np.sum(adapter.forward(layer, inputs) * upstream))
 
-    numeric = numerical_gradient(scalar, adapter.parameters(layer)[attribute])
+    numeric = numerical_gradient(scalar, adapter.parameters(layer)[attribute].value)
 
     adapter.seed_library_random(DRAW_SEED)
-    analytic = adapter.parameter_gradients(layer, inputs, upstream, lr = 1.)[attribute]
+    analytic = adapter.parameter_gradients(layer, inputs, upstream)[attribute]
 
     assert_gradients_close(analytic, numeric)
+
+
+PARAMETRIC_CASES = [pytest.param(name, id = name) for name in LAYER_CASES if adapter.parameter_names(name)]
+
+
+@pytest.mark.parametrize('name', PARAMETRIC_CASES)
+def test_backward_leaves_parameter_values_unchanged(name):
+    factory, shape, inputs = make_data(name)
+
+    layer    = adapter.build_layer(factory(), shape, seed = PARAM_SEED)
+    upstream = make_upstream(layer, inputs, name)
+    before   = {attribute: parameter.value.copy() for attribute, parameter in adapter.parameters(layer).items()}
+
+    adapter.input_gradient(layer, inputs, upstream)
+
+    for attribute, parameter in adapter.parameters(layer).items():
+        assert parameter.grad is not None
+        assert parameter.grad.shape == parameter.value.shape
+        np.testing.assert_array_equal(parameter.value, before[attribute])
+
+
+@pytest.mark.parametrize('name', PARAMETRIC_CASES)
+def test_no_dead_parameter(name):
+    factory, shape, inputs = make_data(name)
+
+    layer     = adapter.build_layer(factory(), shape, seed = PARAM_SEED)
+    upstream  = make_upstream(layer, inputs, name)
+    gradients = adapter.parameter_gradients(layer, inputs, upstream)
+
+    for attribute, gradient in gradients.items():
+        assert np.any(gradient != 0), '{} has an identically zero gradient'.format(attribute)
+
+
+@pytest.mark.parametrize('padding', ['same', 'valid'])
+def test_conv_loop_matches_conv2d(padding):
+    rng    = np.random.RandomState(DATA_SEED)
+    inputs = rng.randn(2, 2, 6, 6)
+
+    fast = adapter.build_layer(Conv2D(filters = 3, kernel_size = (3, 3), padding = padding), (2, 6, 6), seed = PARAM_SEED)
+    slow = adapter.build_layer(ConvLoop2D(filters = 3, kernel_size = (3, 3), padding = padding), (2, 6, 6), seed = PARAM_SEED)
+    for name in ('weights', 'bias'):
+        getattr(slow, name).value[...] = getattr(fast, name).value.reshape(getattr(slow, name).value.shape)
+
+    out_fast = adapter.forward(fast, inputs)
+    out_slow = adapter.forward(slow, inputs)
+    np.testing.assert_allclose(out_slow, out_fast, rtol = 0, atol = 1e-10)
+
+    upstream = rng.uniform(-1., 1., out_fast.shape)
+    dx_fast  = adapter.backward(fast, upstream)
+    dx_slow  = adapter.backward(slow, upstream)
+
+    np.testing.assert_allclose(dx_slow, dx_fast, rtol = 0, atol = 1e-10)
+    for name in ('weights', 'bias'):
+        np.testing.assert_allclose(getattr(slow, name).grad, getattr(fast, name).grad.reshape(getattr(slow, name).grad.shape), rtol = 0, atol = 1e-10)

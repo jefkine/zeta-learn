@@ -57,8 +57,7 @@ def run_size(size, repeats, warmup, batch_size):
     labels = np.eye(10, dtype = np.float64)[rng.randint(0, 10, batch_size)]
     model  = build_model(size)
 
-    # batch_num counts from 1 across warmup and timed batches, as Trainer.fit does;
-    # Adam's bias correction divides by zero at batch_num 0
+    # batch_num counts from 1 across warmup and timed batches, as Trainer.fit does
     batch_num = 0
     for _ in range(warmup):
         batch_num += 1
@@ -71,11 +70,9 @@ def run_size(size, repeats, warmup, batch_size):
         model.train_on_batch(data, labels, epoch_num = 0, batch_num = batch_num, batch_size = batch_size)
         times.append((time.perf_counter() - start) * 1000.0)
 
-    for layer in model.layers:
-        for name in ('weights', 'bias'):
-            values = getattr(layer, name, None)
-            if values is not None and not np.all(np.isfinite(values)):
-                raise RuntimeError('non-finite {0} after training batches'.format(name))
+    for parameter in model.parameters():
+        if not np.all(np.isfinite(parameter.value)):
+            raise RuntimeError('non-finite {0} after training batches'.format(parameter.name))
 
     return {'model'      : 'cnn_{0}x{0}'.format(size),
             'input_size' : size,

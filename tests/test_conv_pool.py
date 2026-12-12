@@ -13,7 +13,6 @@ Run with: .venv/bin/python -m pytest tests
 import numpy as np
 import pytest
 
-from ztlearn.optimizers import SGD
 from ztlearn.utils import get_pad
 from ztlearn.utils import im2col, col2im
 from ztlearn.utils import im2col_indices, col2im_indices
@@ -40,9 +39,8 @@ def numerical_grad(func, x, eps = 1e-6):
 def make_conv(filters, kernel_size, input_shape, strides, padding, trainable = False):
     layer = Conv2D(filters = filters, kernel_size = kernel_size, input_shape = input_shape, strides = strides, padding = padding)
     layer.weight_initializer = 'he_uniform'
-    layer.weight_optimizer   = SGD(lr = 1., decay_lr = False)
-    layer.prep_layer()
-    layer.bias      = np.random.default_rng(1).standard_normal(layer.bias.shape)
+    layer.build()
+    layer.bias.value = np.random.default_rng(1).standard_normal(layer.bias.value.shape)
     layer.trainable = trainable
     return layer
 
@@ -106,17 +104,17 @@ def test_conv2d_matches_the_fancy_indexing_reference(padding):
     layer = make_conv(5, (3, 3), (3, 8, 8), (1, 1), padding)
     pad   = get_pad(padding, 8, 8, 1, 1, 3, 3)
 
-    output = layer.pass_forward(x)
+    output = layer.forward(x)
     _, filters, out_height, out_width = output.shape
 
-    weight_col = layer.weights.reshape(filters, -1)
+    weight_col = layer.weights.value.reshape(filters, -1)
     input_col  = im2col_indices(x, 3, 3, padding = pad, stride = 1)
-    reference  = (weight_col @ input_col + layer.bias).reshape(filters, out_height, out_width, 4).transpose(3, 0, 1, 2)
+    reference  = (weight_col @ input_col + layer.bias.value).reshape(filters, out_height, out_width, 4).transpose(3, 0, 1, 2)
     assert np.allclose(output, reference)
 
     grad       = rng.standard_normal(output.shape)
     dinput_col = weight_col.T @ grad.transpose(1, 2, 3, 0).reshape(filters, -1)
-    assert np.allclose(layer.pass_backward(grad, 0, 1, 4), col2im_indices(dinput_col, x.shape, 3, 3, padding = pad, stride = 1))
+    assert np.allclose(layer.backward(grad), col2im_indices(dinput_col, x.shape, 3, 3, padding = pad, stride = 1))
 
 
 @pytest.mark.parametrize('kernel, strides, padding, size', [
@@ -131,30 +129,30 @@ def test_conv2d_gradients_match_finite_differences(kernel, strides, padding, siz
     x     = rng.standard_normal((2, 2, size, size))
     layer = make_conv(3, kernel, (2, size, size), strides, padding, trainable = True)
 
-    # read before the forward pass: Conv2D.pass_forward replaces input_shape with the batch shape
     output_shape = layer.output_shape
 
-    output = layer.pass_forward(x)
+    output = layer.forward(x)
     assert output.shape[1:] == output_shape
 
     probe = rng.standard_normal(output.shape)
-    loss  = lambda: np.sum(layer.pass_forward(x) * probe)
+    loss  = lambda: np.sum(layer.forward(x) * probe)
 
     expected_dinputs  = numerical_grad(loss, x)
-    expected_dweights = numerical_grad(loss, layer.weights)
-    expected_dbias    = numerical_grad(loss, layer.bias)
+    expected_dweights = numerical_grad(loss, layer.weights.value)
+    expected_dbias    = numerical_grad(loss, layer.bias.value)
 
-    # SGD with lr = 1 and no decay: the weights move by exactly their gradient
-    layer.pass_forward(x)
-    weights, bias = layer.weights.copy(), layer.bias.copy()
-    layer.pass_backward(probe, 0, 1, 2)
-    assert np.allclose(weights - layer.weights, expected_dweights, atol = 1e-5)
-    assert np.allclose(bias - layer.bias, expected_dbias, atol = 1e-5)
+    # backward sets the parameter gradients
+    layer.forward(x)
+    weights, bias = layer.weights.value.copy(), layer.bias.value.copy()
+    layer.backward(probe)
+    assert np.allclose(layer.weights.grad, expected_dweights, atol = 1e-5)
+    assert np.allclose(layer.bias.grad, expected_dbias, atol = 1e-5)
+    assert np.array_equal(layer.weights.value, weights) and np.array_equal(layer.bias.value, bias)
 
     # the gradient for the inputs, with the weights frozen
-    layer.weights, layer.bias, layer.trainable = weights, bias, False
-    layer.pass_forward(x)
-    assert np.allclose(layer.pass_backward(probe, 0, 1, 2), expected_dinputs, atol = 1e-5)
+    layer.trainable = False
+    layer.forward(x)
+    assert np.allclose(layer.backward(probe), expected_dinputs, atol = 1e-5)
 
 
 #-----------------------------------------------------------------------------#
@@ -196,14 +194,14 @@ def test_pooling_matches_the_im2col_reference(layer_type, kind, pool, stride):
     layer = layer_type(pool_size = (pool, pool), strides = (stride, stride))
     layer.input_shape = (2, size, size)
 
-    output = layer.pass_forward(x)
+    output = layer.forward(x)
     assert output.shape[1:] == layer.output_shape
 
     grad = rng.standard_normal(output.shape)
     expected_output, expected_dinputs = reference_pool(x, grad, pool, stride, kind)
 
     assert np.allclose(output, expected_output)
-    assert np.allclose(layer.pass_backward(grad, 0, 1, 3), expected_dinputs)
+    assert np.allclose(layer.backward(grad), expected_dinputs)
 
 
 def test_max_pooling_sends_a_tied_gradient_to_the_first_maximum_only():
@@ -211,8 +209,8 @@ def test_max_pooling_sends_a_tied_gradient_to_the_first_maximum_only():
     layer = MaxPooling2D(pool_size = (2, 2), strides = (1, 1))
     layer.input_shape = (1, 2, 2)
 
-    assert layer.pass_forward(x).tolist() == [[[[1.]]]]
-    assert layer.pass_backward(np.full((1, 1, 1, 1), 5.), 0, 1, 1).tolist() == [[[[5., 0.], [0., 0.]]]]
+    assert layer.forward(x).tolist() == [[[[1.]]]]
+    assert layer.backward(np.full((1, 1, 1, 1), 5.)).tolist() == [[[[5., 0.], [0., 0.]]]]
 
 
 @pytest.mark.parametrize('layer_type', [MaxPooling2D, AveragePool2D])
@@ -222,12 +220,12 @@ def test_pooling_with_same_padding_matches_finite_differences(layer_type):
     layer = layer_type(pool_size = (3, 3), strides = (1, 1), padding = 'same')
     layer.input_shape = (2, 6, 6)
 
-    output = layer.pass_forward(x)
+    output = layer.forward(x)
     assert output.shape == (2, 2, 6, 6)
 
     probe = rng.standard_normal(output.shape)
-    assert np.allclose(layer.pass_backward(probe, 0, 1, 2),
-                       numerical_grad(lambda: np.sum(layer.pass_forward(x) * probe), x),
+    assert np.allclose(layer.backward(probe),
+                       numerical_grad(lambda: np.sum(layer.forward(x) * probe), x),
                        atol = 1e-5)
 
 
@@ -237,9 +235,9 @@ def test_pooling_keeps_the_input_dtype(layer_type):
     layer = layer_type(pool_size = (2, 2), strides = (2, 2))
     layer.input_shape = (2, 6, 6)
 
-    output = layer.pass_forward(x)
+    output = layer.forward(x)
     assert output.dtype == np.float32
-    assert layer.pass_backward(np.ones_like(output), 0, 1, 2).dtype == np.float32
+    assert layer.backward(np.ones_like(output)).dtype == np.float32
 
 
 #-----------------------------------------------------------------------------#
@@ -251,8 +249,8 @@ def test_dropout_mask_keeps_the_expected_share_and_rescales():
     x     = np.ones((200, 500), dtype = np.float32)
     layer = Dropout(0.25)
 
-    output = layer.pass_forward(x, train_mode = True)
+    output = layer.forward(x, training = True)
     assert output.dtype == np.float32
     assert set(np.unique(output).tolist()) == {0., np.float32(1 / 0.75).item()}
     assert abs(np.mean(output != 0) - 0.75) < 0.01
-    assert np.array_equal(layer.pass_backward(x, 0, 1, 200), output)
+    assert np.array_equal(layer.backward(x), output)

@@ -1,5 +1,6 @@
 import numpy as np
 
+from ztlearn.parameter import Parameter
 from ztlearn.utils import plot_opt_viz
 from ztlearn.initializers import InitializeWeights as init
 from ztlearn.optimizers import OptimizationFunction as optimize
@@ -7,7 +8,7 @@ from ztlearn.optimizers import OptimizationFunction as optimize
 class GbOptimization(object):
 
     def __init__(self, optimizer, init_method = 'ones'):
-        self.optimizer   = optimizer
+        self.optimizer   = optimize.resolve(optimizer)
         self.init_method = init_method
 
     def run(self, f, df, params = 1, epochs = 10, tol = 1e-4, scale_factor = 5, verbose = False):
@@ -18,8 +19,13 @@ class GbOptimization(object):
         self.fsolve  = np.zeros((self.epochs, 1))
         self.weights = np.zeros((self.epochs, 1, params))
 
+        point = Parameter(self.inputs, 'gb_optimization/inputs')
+        self.optimizer.parameter_states = {} # fresh optimizer state for each run
+
         for i in np.arange(self.epochs):
-            self.inputs         = optimize(self.optimizer).update(self.inputs, df(self.inputs))
+            point.grad          = df(point.value)
+            self.optimizer.step([point], i)
+            self.inputs         = point.value
             self.weights[i,:,:] = self.inputs.T
 
             f_solution       = f(self.inputs)

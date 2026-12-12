@@ -25,7 +25,7 @@ model = Sequential(init_method = 'he_normal')
 model.add(Dense(256, activation = 'relu', input_shape = (64,)))
 model.add(Dropout(0.25))
 model.add(BatchNormalization())
-model.add(Dense(10, activation = 'relu')) # 10 digits classes
+model.add(Dense(10, activation = 'softmax')) # 10 digits classes
 model.compile(loss = 'cce', optimizer = opt)
 
 '''

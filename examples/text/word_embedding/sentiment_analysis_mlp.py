@@ -36,7 +36,7 @@ opt = register_opt(optimizer_name = 'sgd_momentum', momentum = 0.01, lr = 0.01)
 model = Sequential()
 model.add(Embedding(vocab_size, 4, input_length = longest_sentence))
 model.add(Flatten())
-model.add(Dense(2, activation = 'relu'))
+model.add(Dense(2, activation = 'softmax'))
 model.compile(loss = 'cce', optimizer = opt)
 
 model.summary('embedded sentences mlp')

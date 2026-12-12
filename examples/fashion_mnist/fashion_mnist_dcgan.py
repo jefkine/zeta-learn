@@ -39,7 +39,7 @@ g_opt = register_opt(optimizer_name = 'adam', beta1 = 0.5, lr = 0.0002)
 
 
 def stack_generator_layers(init):
-    model = Sequential(init_method = init)
+    model = Sequential(init_method = init, layer_prefix = 'generator_')
     model.add(Dense(128*7*7, input_shape = (latent_dim,)))
     model.add(Activation('leaky_relu'))
     model.add(BatchNormalization(momentum = 0.8))
@@ -56,7 +56,7 @@ def stack_generator_layers(init):
 
 
 def stack_discriminator_layers(init):
-    model = Sequential(init_method = init)
+    model = Sequential(init_method = init, layer_prefix = 'discriminator_')
     model.add(Conv2D(64, kernel_size = (5, 5), padding = 'same', input_shape = img_dims))
     model.add(Activation('leaky_relu'))
     model.add(Dropout(0.25))
@@ -72,17 +72,17 @@ def stack_discriminator_layers(init):
 
 # stack and compile the generator
 generator = stack_generator_layers(init = init_type)
-generator.compile(loss = 'cce', optimizer = g_opt)
+generator.compile(loss = 'bce', optimizer = g_opt)
 
 # stack and compile the discriminator
 discriminator = stack_discriminator_layers(init = init_type)
-discriminator.compile(loss = 'cce', optimizer = d_opt)
+discriminator.compile(loss = 'bce', optimizer = d_opt)
 
 # stack and compile the generator_discriminator
 generator_discriminator = Sequential(init_method = init_type)
 generator_discriminator.layers.extend(generator.layers)
 generator_discriminator.layers.extend(discriminator.layers)
-generator_discriminator.compile(loss = 'cce', optimizer = g_opt)
+generator_discriminator.compile(loss = 'bce', optimizer = g_opt)
 
 generator.summary('fashion mnist generator')
 discriminator.summary('fashion mnist discriminator')
