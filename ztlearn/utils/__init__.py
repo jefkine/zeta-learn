@@ -60,6 +60,10 @@ from .sequence_utils import gen_mult_sequence_xtym
 
 # import from im2col_utils.py
 from .im2col_utils import get_pad
+from .im2col_utils import im2col
+from .im2col_utils import col2im
+from .im2col_utils import pad_inputs
+from .im2col_utils import get_window_dims
 from .im2col_utils import im2col_indices
 from .im2col_utils import col2im_indices
 
