@@ -1,7 +1,7 @@
 import os
 import gzip
 import numpy as np
-from six.moves import cPickle
+import pickle
 
 from ztlearn.utils import extract_files
 from ztlearn.utils import maybe_download
@@ -35,7 +35,7 @@ def fetch_cifar_10(data_target = True, custom_path = os.getcwd()):
     for idx, train_file in enumerate(train_files):
 
         with open(os.path.join(custom_path + CIFAR_10_BASE_PATH, CIFAR_10_BATCHES_FOLDER, train_file),'rb') as file:
-            data        = cPickle.load(file, encoding = 'latin1')
+            data        = pickle.load(file, encoding = 'latin1')
             batch_data  = data['data'].reshape((-1, 3, 32, 32)).astype('uint8')
             batch_label = np.reshape(data['labels'], len(data['labels'],))
 
@@ -43,7 +43,7 @@ def fetch_cifar_10(data_target = True, custom_path = os.getcwd()):
         train_label[idx * 10000: (idx + 1) * 10000]     = batch_label
 
     with open(os.path.join(custom_path + CIFAR_10_BASE_PATH, CIFAR_10_BATCHES_FOLDER, test_files[0]),'rb') as file:
-        data       = cPickle.load(file, encoding = 'latin1')
+        data       = pickle.load(file, encoding = 'latin1')
         test_data  = data['data'].reshape((-1, 3, 32, 32)).astype('uint8')
         test_label = np.reshape(data['labels'], len(data['labels'],))
 
