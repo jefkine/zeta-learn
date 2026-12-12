@@ -55,18 +55,19 @@ class BatchNormalization(Layer):
         axes = self.reduce_axes(inputs)
 
         if self.running_var is None:
-            self.running_var = B.var(inputs, axis = axes)
+            self.running_var = B.var(B.detach(inputs), axis = axes)
 
         if self.running_mean is None:
-            self.running_mean = B.mean(inputs, axis = axes)
+            self.running_mean = B.mean(B.detach(inputs), axis = axes)
 
         self.batch_stats = bool(training and self.trainable)
         if self.batch_stats:
             self.var  = B.var(inputs, axis = axes)
             self.mean = B.mean(inputs, axis = axes)
 
-            self.running_var  = self.momentum * self.running_var  + (1 - self.momentum) * self.var
-            self.running_mean = self.momentum * self.running_mean + (1 - self.momentum) * self.mean
+            # the running statistics are plain arrays: they carry no history
+            self.running_var  = self.momentum * self.running_var  + (1 - self.momentum) * B.detach(self.var)
+            self.running_mean = self.momentum * self.running_mean + (1 - self.momentum) * B.detach(self.mean)
         else:
             self.var  = self.running_var
             self.mean = self.running_mean

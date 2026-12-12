@@ -80,6 +80,7 @@ def run_size(size, repeats, warmup, batch_size, floatx):
             'input_size' : size,
             'batch_size' : batch_size,
             'dtype'      : B.floatx(),
+            'diff'       : B.get_differentiation(),
             'optimizer'  : 'adam',
             'repeats'    : repeats,
             'warmup'     : warmup,
@@ -96,8 +97,12 @@ def main():
     parser.add_argument('--warmup', type = positive_int(0), default = 1, help = 'untimed batches before timing')
     parser.add_argument('--batch-size', type = positive_int(1), default = 128, help = 'batch size')
     parser.add_argument('--floatx', choices = ['float32', 'float64'], default = 'float32', help = 'float type (default: float32)')
+    parser.add_argument('--diff', choices = ['manual', 'auto'], default = 'manual', help = 'differentiation mode (default: manual)')
     parser.add_argument('--json', default = None, help = 'also write the results to this path')
     args = parser.parse_args()
+
+    # the mode is chosen before any model is built
+    B.set_differentiation(args.diff)
 
     sizes   = [8, 28] if args.size == 'all' else [int(args.size)]
     results = []
