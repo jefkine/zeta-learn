@@ -1,0 +1,11 @@
+# acceptance-lock task=REFAC-001
+# approved-by: jefkine <jefkine@gmail.com>
+# approved-at: 2026-12-12T08:02:33+00:00
+# git-sha: 344abb9
+173d10898c0dabe73fbf462270e261d7149652c8dd8346c4ae851fe2e8f76d05  docs/specifications/REFAC-001.md
+dd20ec7097295a6f1c78772b656345baf7617073ad13aac09ba62236d4410fe5  tests/acceptance/REFAC-001/sabotage_dense_input.py
+676aac2a6579025d6c524cb3f8f012410d3141f074102072ddaf93d937cb47d1  tests/acceptance/REFAC-001/sabotage_dense_weight.py
+b72401b21a822b89299ece96fb5b90f433d8d7cc51939e590fd1f85563bd1c12  tests/acceptance/REFAC-001/sabotage_mse.py
+f96cf05dc29c9ad1fd67a29c8a7642688c18432ca0636a8efe3ad7049084ae3e  tests/acceptance/REFAC-001/sabotage_sgd.py
+a960e5ef11d18ab74a3dc3bc3db0cdf5bbf0c31d48808e7b44681025cd5599cb  tests/acceptance/REFAC-001/sabotage_tanh.py
+f0dd8ba4f67316737040dbdf35711a71cc64787b2925cbcf1a4300822a9dbecd  tests/acceptance/REFAC-001/test_refac001_acceptance.py
