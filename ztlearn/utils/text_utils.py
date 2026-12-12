@@ -6,7 +6,7 @@ import numpy as np
 #                       TEXT UTILITY FUNCTIONS                                #
 #-----------------------------------------------------------------------------#
 
-def gen_char_sequence_xtym(text, maxlen, step, tensor_dtype = np.int):
+def gen_char_sequence_xtym(text, maxlen, step, tensor_dtype = int):
     chars     = sorted(list(set(text)))
     len_chars = len(chars)
     len_text  = len(text)
@@ -32,7 +32,7 @@ def gen_char_sequence_xtym(text, maxlen, step, tensor_dtype = np.int):
     return x, y, len_chars
     
 
-def gen_char_sequence_xtyt(text, maxlen, step, tensor_dtype = np.int):
+def gen_char_sequence_xtyt(text, maxlen, step, tensor_dtype = int):
     chars     = sorted(list(set(text)))
     len_chars = len(chars)
     len_text  = len(text)

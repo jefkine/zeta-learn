@@ -3,7 +3,7 @@
 import os
 import sys
 import gzip
-import urllib
+import urllib.request
 import tarfile
 import zipfile
 import numpy as np

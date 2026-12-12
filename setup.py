@@ -15,7 +15,7 @@ EMAIL           = 'jefkine@gmail.com'
 AUTHOR          = 'Jefkine Kafunah'
 REQUIRES_PYTHON = '>=3.5.0'
 VERSION         = None
-REQUIRED        = ['numpy', 'matplotlib', 'scipy']
+REQUIRED        = ['numpy', 'matplotlib', 'scipy', 'pandas']
 
 here = os.path.abspath(os.path.dirname(__file__))
 

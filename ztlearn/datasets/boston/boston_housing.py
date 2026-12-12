@@ -26,7 +26,7 @@ def fetch_boston(data_target = True, custom_path = os.getcwd()):
         'MEDV'
     ]
 
-    dataframe    = pd.read_csv(file_path, delim_whitespace = True, names = describe)
+    dataframe    = pd.read_csv(file_path, sep = r'\s+', names = describe)
     data, target = dataframe.values[:,0:13], dataframe.values[:,13]
 
     if data_target:

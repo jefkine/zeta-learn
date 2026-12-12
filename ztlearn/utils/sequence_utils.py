@@ -8,7 +8,7 @@ from .data_utils import one_hot
 #                     GENERATE SYNTHETIC SEQUENCES DATA                       #
 #-----------------------------------------------------------------------------#
 
-def gen_mult_sequence_xtyt(nums, cols = 10, factor = 10, tensor_dtype = np.int):
+def gen_mult_sequence_xtyt(nums, cols = 10, factor = 10, tensor_dtype = int):
     assert factor >= cols, 'factor should be more than or equal to cols'
     lookup = cols * factor
 
@@ -25,14 +25,14 @@ def gen_mult_sequence_xtyt(nums, cols = 10, factor = 10, tensor_dtype = np.int):
 
     return x, y, lookup
 
-def gen_mult_sequence_xtym(nums, cols = 10, factor = 10, tensor_dtype = np.int):
+def gen_mult_sequence_xtym(nums, cols = 10, factor = 10, tensor_dtype = int):
     assert factor >= cols, 'factor should be more than or equal to cols'
     lookup = cols * factor
     cols_p = cols - 1
 
     x   = np.zeros([nums, cols, lookup], dtype = tensor_dtype)
     x_p = np.zeros([nums, cols_p, lookup], dtype = tensor_dtype)
-    y   = np.zeros([nums, lookup], dtype = np.int)
+    y   = np.zeros([nums, lookup], dtype = int)
 
     for i in range(nums):
         start  = np.random.randint(1, cols)

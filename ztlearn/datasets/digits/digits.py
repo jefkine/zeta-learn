@@ -6,7 +6,7 @@ from ztlearn.utils import maybe_download
 from ztlearn.utils import train_test_split
 from ztlearn.datasets.data_set import DataSet
 
-URL = 'https://github.com/scikit-learn/scikit-learn/raw/master/sklearn/datasets/data/digits.csv.gz'
+URL = 'https://github.com/scikit-learn/scikit-learn/raw/main/sklearn/datasets/data/digits.csv.gz'
 
 def fetch_digits(data_target = True, custom_path = os.getcwd()):
     file_path = maybe_download(custom_path+'/../../ztlearn/datasets/digits/', URL)
@@ -14,7 +14,7 @@ def fetch_digits(data_target = True, custom_path = os.getcwd()):
     with gzip.open(file_path, 'rb') as digits_path:
         digits_data = np.loadtxt(digits_path, delimiter=',')
 
-    data, target = digits_data[:, :-1], digits_data[:, -1].astype(np.int)
+    data, target = digits_data[:, :-1], digits_data[:, -1].astype(int)
 
     if data_target:
         return DataSet(data, target)
