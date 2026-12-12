@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ztlearn.utils import *
-from ztlearn.dl.layers import GRU
+from ztlearn.dl.layers import GRU, Activation
 from ztlearn.dl.models import Sequential
 from ztlearn.optimizers import register_opt
 
@@ -17,12 +17,13 @@ opt = register_opt(optimizer_name = 'rmsprop', momentum = 0.01, lr = 0.01)
 
 # model definition
 model = Sequential()
-model.add(GRU(10, activation = 'tanh', input_shape = (10, seq_len)))
+model.add(GRU(10, input_shape = (10, seq_len)))
+model.add(Activation('softmax')) # class probabilities for the categorical cross entropy
 model.compile(loss = 'categorical_crossentropy', optimizer = opt)
 
 model.summary('seq gru')
 
-model_epochs = 100
+model_epochs = 200
 fit_stats = model.fit(train_data,
                       train_label,
                       batch_size      = 100,

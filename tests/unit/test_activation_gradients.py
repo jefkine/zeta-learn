@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 
 """
-Finite-difference test of the derivative of every registered activation.
+Finite-difference test of the backward pass of every registered activation.
 
-The scalar differentiated is sum(activation(x) * R) for a fixed random array R, so the
-expected gradient is R times the derivative the activation reports. Inputs stay at least
-0.05 away from zero, the kink of relu, leaky_relu, elu and selu.
+The scalar differentiated is sum(activation(x) * R) for a fixed random array R, and R is the
+upstream gradient handed to backward. Inputs stay at least 0.05 away from zero, the kink of
+relu, leaky_relu, elu and selu.
 """
 
 import numpy as np
@@ -17,16 +17,7 @@ from ztlearn.activations import ActivationFunction
 
 SEED = 3
 
-XFAIL = {
-    'softmax'    : 'UNLISTED: Softmax.derivative returns the diagonal s * (1 - s) of the Jacobian, not the gradient of the softmax output (activations.py:381-383).',
-    'softplus'   : 'UNLISTED: SoftPlus.derivative calls Sigmoid() without its required argument and raises TypeError (activations.py:322).',
-    'linear'     : 'UNLISTED: Linear.derivative returns np.eye(rows, cols) where an array of ones is expected (activations.py:541).',
-    'identity'   : 'UNLISTED: Linear.derivative returns np.eye(rows, cols) where an array of ones is expected (activations.py:541).'
-}
-
-CASES = [pytest.param(name, id = name,
-                      marks = [pytest.mark.xfail(strict = True, reason = XFAIL[name])] if name in XFAIL else [])
-         for name in ActivationFunction._functions]
+CASES = [pytest.param(name, id = name) for name in ActivationFunction._functions]
 
 
 def make_inputs(rng):
@@ -44,6 +35,26 @@ def test_derivative(name):
     function = ActivationFunction(name)
 
     numeric  = numerical_gradient(lambda: float(np.sum(function.forward(inputs) * weights)), inputs)
-    analytic = weights * function.backward(inputs)
+    analytic = function.backward(inputs, weights)
 
     assert_gradients_close(analytic, numeric)
+
+
+def test_softmax_backward_uses_the_jacobian():
+    # a one-hot upstream gradient picks one softmax output; its gradient reaches every logit
+    inputs   = np.array([[0.2, -0.4, 1.1]])
+    grad     = np.array([[1., 0., 0.]])
+    function = ActivationFunction('softmax')
+    s        = function.forward(inputs)
+
+    expected = s * (grad - np.sum(grad * s, axis = -1, keepdims = True))
+
+    np.testing.assert_allclose(function.backward(inputs, grad), expected, rtol = 1e-12, atol = 1e-12)
+    assert np.all(function.backward(inputs, grad)[0, 1:] != 0)
+
+
+def test_softplus_does_not_raise():
+    function = ActivationFunction('softplus')
+    x        = np.array([[-1., 0.5]])
+
+    np.testing.assert_allclose(function.backward(x, np.ones_like(x)), 1 / (1 + np.exp(-x)), rtol = 1e-12)

@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from ztlearn.parameter import Parameter
 from ztlearn.utils import LogIfBusy
 from ztlearn.utils import computebar
 from ztlearn.initializers import InitializeWeights as init
@@ -27,32 +28,34 @@ class Perceptron:
         self.activate       = activate(activation)
         self.loss           = objective(loss)
         self.init_method    = init(init_method)
-        self.optimizer      = optimizer
+        self.optimizer      = optimize.resolve(optimizer)
         self.regularization = regularize(penalty, penalty_weight, l1_ratio = l1_ratio)
 
     @LogIfBusy
     def fit(self, inputs, targets, verbose = False):
         fit_stats = {"train_loss": [], "train_acc": [], "valid_loss": [], "valid_acc": []}
 
-        self.weights = self.init_method.initialize_weights((inputs.shape[1], targets.shape[1]))
-        self.bias    = np.zeros((1, targets.shape[1]))
+        self.weights = Parameter(self.init_method.initialize_weights((inputs.shape[1], targets.shape[1])), 'perceptron/weights')
+        self.bias    = Parameter(np.zeros((1, targets.shape[1])), 'perceptron/bias')
+        self.optimizer.parameter_states = {} # fresh optimizer state for fresh parameters
 
         for i in range(self.epochs):
-            linear_predictions = inputs.dot(self.weights) + self.bias
+            linear_predictions = inputs.dot(self.weights.value) + self.bias.value
             predictions        = self.activate.forward(linear_predictions)
 
-            loss = self.loss.forward(predictions, targets) + self.regularization.regulate(self.weights)
+            loss = self.loss.forward(predictions, targets) + self.regularization.regulate(self.weights.value)
             acc  = self.loss.accuracy(predictions, targets)
 
             fit_stats["train_loss"].append(np.mean(loss))
             fit_stats["train_acc"].append(np.mean(acc))
 
-            grad      = self.loss.backward(predictions, targets) * self.activate.backward(linear_predictions)
-            d_weights = inputs.T.dot(grad) + self.regularization.derivative(self.weights)
-            d_bias    = np.sum(grad, axis = 0, keepdims = True) + self.regularization.derivative(self.bias)
+            # objective gradient carries the 1 / N of the mean loss
+            grad = self.activate.backward(linear_predictions, self.loss.backward(predictions, targets))
 
-            self.weights = optimize(self.optimizer).update(self.weights, d_weights, i, 1, 1)
-            self.bias    = optimize(self.optimizer).update(self.bias, d_bias, i, 1, 1)
+            self.weights.grad = inputs.T.dot(grad) + self.regularization.derivative(self.weights.value)
+            self.bias.grad    = np.sum(grad, axis = 0, keepdims = True) + self.regularization.derivative(self.bias.value)
+
+            self.optimizer.step([self.weights, self.bias], i)
 
             if verbose:
                 print('TRAINING: Epoch-{} loss: {:2.4f} acc: {:2.4f}'.format(i+1, loss, acc))
@@ -62,9 +65,9 @@ class Perceptron:
         return fit_stats
 
     def predict(self, inputs):
-        # return self.activate.forward(inputs.dot(self.weights) + self.bias)
-        return inputs.dot(self.weights) + self.bias
+        # return self.activate.forward(inputs.dot(self.weights.value) + self.bias.value)
+        return inputs.dot(self.weights.value) + self.bias.value
 
     @property
     def model_weights(self):
-        return self.weights
+        return self.weights.value

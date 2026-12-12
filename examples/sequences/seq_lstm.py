@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from ztlearn.utils import *
-from ztlearn.dl.layers import LSTM
+from ztlearn.dl.layers import LSTM, Activation
 from ztlearn.dl.models import Sequential
 from ztlearn.optimizers import register_opt
 
@@ -13,11 +13,12 @@ train_data, test_data, train_label, test_label = train_test_split(x, y, test_siz
 print_seq_samples(train_data, train_label)
 
 # optimizer definition
-opt = register_opt(optimizer_name = 'adagrad', momentum = 0.01, lr = 0.01)
+opt = register_opt(optimizer_name = 'adagrad', momentum = 0.01, lr = 0.3)
 
 # model definition
 model = Sequential()
-model.add(LSTM(10, activation = 'tanh', input_shape = (10, seq_len)))
+model.add(LSTM(10, input_shape = (10, seq_len)))
+model.add(Activation('softmax')) # class probabilities for the categorical cross entropy
 model.compile(loss = 'categorical_crossentropy', optimizer = opt)
 
 model.summary('seq lstm')

@@ -11,6 +11,9 @@ from . import embedding
 from . import convolutional
 from . import normalization
 
+# parameter
+from ztlearn.parameter import Parameter
+
 # base layer(s)
 from .base import Layer
 

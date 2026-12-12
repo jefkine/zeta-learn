@@ -41,11 +41,9 @@ class HeNormal(WeightInitializer):
             * [DeepGrid Article - Jefkine Kafunah] https://goo.gl/TBNw5t
     """
 
-    def weights(self, shape, random_seed):
+    def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
         scale           = np.sqrt(2. / fan_in)
-
-        np.random.seed(random_seed)
 
         return np.random.normal(loc = 0.0, scale = scale, size = shape)
 
@@ -72,11 +70,9 @@ class HeUniform(WeightInitializer):
             * [DeepGrid Article - Jefkine Kafunah] https://goo.gl/TBNw5t
     """
 
-    def weights(self, shape, random_seed):
+    def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
         scale           = np.sqrt(6. / fan_in)
-
-        np.random.seed(random_seed)
 
         return np.random.uniform(low = -scale, high = scale, size = shape)
 
@@ -104,11 +100,9 @@ class GlorotNormal(WeightInitializer):
             * [DeepGrid Article - Jefkine Kafunah] https://goo.gl/E2XrGe
     """
 
-    def weights(self, shape, random_seed):
+    def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
         scale           = np.sqrt(2. / (fan_in + fan_out))
-
-        np.random.seed(random_seed)
 
         return np.random.normal(loc = 0.0, scale = scale, size = shape)
 
@@ -136,11 +130,9 @@ class GlorotUniform(WeightInitializer):
             * [DeepGrid Article - Jefkine Kafunah] https://goo.gl/E2XrGe
     """
 
-    def weights(self, shape, random_seed):
+    def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
         scale           = np.sqrt(6. / (fan_in + fan_out))
-
-        np.random.seed(random_seed)
 
         return np.random.uniform(low = -scale, high = scale, size = shape)
 
@@ -163,11 +155,9 @@ class LeCunUniform(WeightInitializer):
             * [LeCun, 1998][PDF] http://yann.lecun.com/exdb/publis/pdf/lecun-98b.pdf
     """
 
-    def weights(self, shape, random_seed):
+    def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
         scale           = np.sqrt(3. / fan_in)
-
-        np.random.seed(random_seed)
 
         return np.random.uniform(low = -scale, high = scale, size = shape)
 
@@ -190,11 +180,9 @@ class LeCunNormal(WeightInitializer):
             * [LeCun, 1998][PDF] http://yann.lecun.com/exdb/publis/pdf/lecun-98b.pdf
     """
 
-    def weights(self, shape, random_seed):
+    def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
         scale           = np.sqrt(1. / fan_in)
-
-        np.random.seed(random_seed)
 
         return np.random.normal(loc = -scale, scale = scale, size = shape)
 
@@ -212,11 +200,9 @@ class RandomUniform(WeightInitializer):
     distribution
     """
 
-    def weights(self, shape, random_seed):
+    def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
         scale           = np.sqrt(1. / (fan_in + fan_out))
-
-        np.random.seed(random_seed)
 
         return np.random.uniform(low = -scale, high = scale, size = shape)
 
@@ -234,11 +220,9 @@ class RandomNormal(WeightInitializer):
     distribution
     """
 
-    def weights(self, shape, random_seed):
+    def weights(self, shape):
         fan_in, fan_out = self.compute_fans(shape)
         scale           = np.sqrt(1. / (fan_in + fan_out))
-
-        np.random.seed(random_seed)
 
         return np.random.normal(loc = 0.0, scale = scale, size = shape)
 
@@ -255,7 +239,7 @@ class Zero(WeightInitializer):
     Zero is an implementation of weight initialization that returns all zeros
     """
 
-    def weights(self, shape, random_seed):
+    def weights(self, shape):
         return np.zeros(shape = shape)
 
     @property
@@ -271,7 +255,7 @@ class One(WeightInitializer):
     One is an implementation of weight initialization that returns all ones
     """
 
-    def weights(self, shape, random_seed):
+    def weights(self, shape):
         return np.ones(shape = shape)
 
     @property
@@ -288,7 +272,7 @@ class Identity(WeightInitializer):
     identity matrix of size shape
     """
 
-    def weights(self, shape, random_seed):
+    def weights(self, shape):
         return np.eye(shape[0], shape[1], dtype = np.float32)
 
     @property
@@ -321,5 +305,5 @@ class InitializeWeights:
     def name(self):
         return self.init_method.init_name
 
-    def initialize_weights(self, shape, random_seed = None):
-        return self.init_method.weights(shape, random_seed)
+    def initialize_weights(self, shape):
+        return self.init_method.weights(shape)

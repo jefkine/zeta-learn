@@ -5,13 +5,20 @@ import numpy as np
 from ztlearn.utils import LogIfBusy
 from ztlearn.utils import computebar
 from ztlearn.utils import minibatches
-from ztlearn.objectives import ObjectiveFunction as objective
 
 
 class Trainer:
 
+    loss      = 'categorical_crossentropy' # name of the objective, set by compile
+    objective = None                       # ObjectiveFunction, built once by compile
+    optimizer = None                       # Optimizer, resolved once by compile
+
     def __init__(self):
-        self.loss = 'categorical_crossentropy' # default objective
+        self.loss = 'categorical_crossentropy'
+
+    def require_compiled(self, method_name):
+        if self.objective is None or self.optimizer is None:
+            raise RuntimeError('{} called before compile: call compile(loss, optimizer) first'.format(method_name))
 
     @LogIfBusy
     def fit(self,
@@ -67,15 +74,19 @@ class Trainer:
                               batch_num  = 0,
                               batch_size = 1):
 
-        predictions = self.foward_pass(train_batch_data, train_mode = True)
+        self.require_compiled('train_on_batch')
 
-        loss = np.mean(objective(self.loss).forward(predictions, train_batch_label))
-        acc  = objective(self.loss).accuracy(predictions, train_batch_label)
+        try:
+            predictions = self.forward(train_batch_data, training = True)
 
-        self.backward_pass(objective(self.loss).backward(predictions, train_batch_label),
-                                                                                          epoch_num,
-                                                                                          batch_num,
-                                                                                          batch_size)
+            loss = np.mean(self.objective.forward(predictions, train_batch_label))
+            acc  = self.objective.accuracy(predictions, train_batch_label)
+
+            self.backward(self.objective.backward(predictions, train_batch_label))
+            self.optimizer.step(self.parameters(), epoch_num)
+        finally:
+            for parameter in self.parameters():
+                parameter.grad = None
 
         return loss, acc
 
@@ -84,10 +95,12 @@ class Trainer:
                             test_batch_label,
                             train_mode = False):
 
-        predictions = self.foward_pass(test_batch_data, train_mode = train_mode)
+        self.require_compiled('test_on_batch')
 
-        loss = np.mean(objective(self.loss).forward(predictions, test_batch_label))
-        acc  = objective(self.loss).accuracy(predictions, test_batch_label)
+        predictions = self.forward(test_batch_data, training = train_mode)
+
+        loss = np.mean(self.objective.forward(predictions, test_batch_label))
+        acc  = self.objective.accuracy(predictions, test_batch_label)
 
         return loss, acc
 
@@ -118,4 +131,4 @@ class Trainer:
         return eval_stats
 
     def predict(self, sample_input, train_mode = False):
-        return self.foward_pass(sample_input, train_mode = train_mode)
+        return self.forward(sample_input, training = train_mode)

@@ -16,27 +16,9 @@ class Pool(Layer):
         self.strides   = strides
         self.padding   = padding
 
-        self.is_trainable = True
-
-    @property
-    def trainable(self):
-        return self.is_trainable
-
-    @trainable.setter
-    def trainable(self, is_trainable):
-        self.is_trainable = is_trainable
-
     @property
     def output_shape(self):
         input_channels, input_height, input_width = self.input_shape
-
-        self.pad_height, self.pad_width = get_pad(self.padding,
-                                                                input_height,
-                                                                input_width,
-                                                                self.strides[0],
-                                                                self.strides[1],
-                                                                self.pool_size[0],
-                                                                self.pool_size[1])
 
         output_height, output_width = get_output_dims(input_height, input_width, self.pool_size, self.strides, self.padding)
 
@@ -44,8 +26,6 @@ class Pool(Layer):
         assert output_width % 1  == 0
 
         return input_channels, int(output_height), int(output_width)
-
-    def prep_layer(self): pass
 
     def window_slices(self):
         """ one (row, column) slice pair per pool offset. each pair selects the element at that offset in every window """
@@ -56,7 +36,7 @@ class Pool(Layer):
                 yield (slice(i, i + stride_height * self.output_height, stride_height),
                        slice(j, j + stride_width  * self.output_width,  stride_width))
 
-    def pass_forward(self, inputs, train_mode = True, **kwargs):
+    def forward(self, inputs, training = False):
         input_num, input_depth, input_height, input_width = inputs.shape
         self.inputs = inputs
 
@@ -84,7 +64,7 @@ class Pool(Layer):
 
         return self.pool_forward(self.inputs_padded)
 
-    def pass_backward(self, grad, epoch_num, batch_num, batch_size):
+    def backward(self, grad):
         input_num, input_depth, input_height, input_width = self.inputs.shape
         (pad_top, _), (pad_left, _)                       = self.pad
 

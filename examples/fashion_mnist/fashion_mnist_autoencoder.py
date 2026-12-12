@@ -15,7 +15,7 @@ latent_dim = 8
 init_type  = 'he_normal'
 
 def stack_encoder_layers(init):
-    model = Sequential(init_method = init)
+    model = Sequential(init_method = init, layer_prefix = 'encoder_')
     model.add(Dense(256, activation = 'relu', input_shape = (img_dim,)))
     model.add(BatchNormalization())
     model.add(Dense(128, activation = 'relu'))
@@ -25,7 +25,7 @@ def stack_encoder_layers(init):
     return model
 
 def stack_decoder_layers(init):
-    model = Sequential(init_method = init)
+    model = Sequential(init_method = init, layer_prefix = 'decoder_')
     model.add(Dense(128, activation = 'relu', input_shape = (latent_dim,)))
     model.add(BatchNormalization())
     model.add(Dense(256, activation = 'relu'))
@@ -42,7 +42,7 @@ opt = register_opt(optimizer_name = 'adam', momentum = 0.01, lr = 0.0001)
 autoencoder = Sequential(init_method = init_type)
 autoencoder.layers.extend(encoder.layers)
 autoencoder.layers.extend(decoder.layers)
-autoencoder.compile(loss = 'categorical_crossentropy', optimizer = opt)
+autoencoder.compile(loss = 'binary_crossentropy', optimizer = opt)
 
 encoder.summary('fashion mnist encoder')
 decoder.summary('fashion mnist decoder')

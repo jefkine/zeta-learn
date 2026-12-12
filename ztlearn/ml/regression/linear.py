@@ -3,6 +3,7 @@
 import numpy as np
 
 from .base import Regression
+from ztlearn.parameter import Parameter
 from ztlearn.utils import LogIfBusy
 
 
@@ -34,6 +35,6 @@ class LinearRegression(Regression):
     def fit_OLS(self, inputs, targets, verbose = True):
         fit_stats    = {"train_loss": [], "train_acc": [], "valid_loss": [], "valid_acc": []}
         inputs       = np.column_stack((np.ones(inputs.shape[0]), inputs))
-        self.weights = np.linalg.inv(inputs.T.dot(inputs)).dot(inputs.T).dot(targets)
+        self.weights = Parameter(np.linalg.inv(inputs.T.dot(inputs)).dot(inputs.T).dot(targets), 'regression/weights')
 
         return fit_stats

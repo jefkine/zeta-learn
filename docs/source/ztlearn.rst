@@ -60,6 +60,15 @@ ztlearn.optimizers module
     :undoc-members:
     :show-inheritance:
 
+ztlearn.parameter module
+------------------------
+
+.. automodule:: ztlearn.parameter
+    :noindex:
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
 ztlearn.regularizers module
 ---------------------------
 

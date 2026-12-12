@@ -26,6 +26,35 @@ Install
 -------
   - pip install ztlearn
 
+Layers, parameters and optimizers (version 2.0)
+-----------------------------------------------
+Every trainable array is a ``Parameter`` (``value``, ``grad``, ``name``, ``trainable``).
+A layer has four methods:
+
+ - ``build(input_shape)`` stores the per-sample input shape and creates the layer's parameters.
+ - ``forward(inputs, training)`` maps a batch to a batch.
+ - ``backward(grad)`` sets ``grad`` on each parameter and returns the gradient for the previous layer.
+   It never changes a parameter value and never calls an optimizer.
+ - ``parameters()`` lists the layer's ``Parameter`` objects, e.g. ``dense.weights`` and ``dense.bias``.
+
+Objectives use the mean convention: ``objective.backward`` is the gradient of the mean loss returned by
+``objective.forward``. ``Sequential.train_on_batch`` runs forward, backward and one ``optimizer.step`` over
+``model.parameters()``. Optimizer state is kept inside the optimizer, per parameter name, so
+``model.compile`` builds the optimizer once. Layers added to a model are named
+``<layer_prefix><class name>_<k>`` (``Sequential(layer_prefix = 'encoder_')``), which keeps parameter
+names unique when models are stacked with ``layers.extend``. Initializers draw from numpy's global
+generator: call ``np.random.seed(n)`` for repeatable weights.
+
+.. code:: python
+
+  model = Sequential(init_method = 'he_uniform')
+  model.add(Dense(64, activation = 'relu', input_shape = (8,)))
+  model.add(Dense(3, activation = 'softmax'))
+  model.compile(loss = 'categorical_crossentropy', optimizer = register_opt(optimizer_name = 'adam', lr = 0.001))
+
+  for p in model.parameters():
+      print(p.name, p.value.shape)   # dense_1/weights (8, 64) ...
+
 Examples
 --------
 
@@ -71,12 +100,12 @@ Convolutional Neural Network (CNN)
   ¦ Conv2D              ¦     320 ¦   (32, 8, 8) ¦
   ¦ Activation: RELU    ¦       0 ¦   (32, 8, 8) ¦
   ¦ Dropout             ¦       0 ¦   (32, 8, 8) ¦
-  ¦ BatchNormalization  ¦   4,096 ¦   (32, 8, 8) ¦
+  ¦ BatchNormalization  ¦      64 ¦   (32, 8, 8) ¦
   ¦ Conv2D              ¦  18,496 ¦   (64, 8, 8) ¦
   ¦ Activation: RELU    ¦       0 ¦   (64, 8, 8) ¦
   ¦ MaxPooling2D        ¦       0 ¦   (64, 7, 7) ¦
   ¦ Dropout             ¦       0 ¦   (64, 7, 7) ¦
-  ¦ BatchNormalization  ¦   6,272 ¦   (64, 7, 7) ¦
+  ¦ BatchNormalization  ¦     128 ¦   (64, 7, 7) ¦
   ¦ Flatten             ¦       0 ¦     (3,136,) ¦
   ¦ Dense               ¦ 803,072 ¦       (256,) ¦
   ¦ Activation: RELU    ¦       0 ¦       (256,) ¦
@@ -85,7 +114,7 @@ Convolutional Neural Network (CNN)
   ¦ Dense               ¦   2,570 ¦        (10,) ¦
   +---------------------+---------+--------------+
 
-  TOTAL PARAMETERS: 835,338
+  TOTAL PARAMETERS: 825,162
 
 DIGITS Dataset Model Results
 ============================
@@ -118,12 +147,12 @@ DIGITS Dataset Model Accuracy
   ¦ Conv2D              ¦        320 ¦ (32, 28, 28) ¦
   ¦ Activation: RELU    ¦          0 ¦ (32, 28, 28) ¦
   ¦ Dropout             ¦          0 ¦ (32, 28, 28) ¦
-  ¦ BatchNormalization  ¦     50,176 ¦ (32, 28, 28) ¦
+  ¦ BatchNormalization  ¦         64 ¦ (32, 28, 28) ¦
   ¦ Conv2D              ¦     18,496 ¦ (64, 28, 28) ¦
   ¦ Activation: RELU    ¦          0 ¦ (64, 28, 28) ¦
   ¦ MaxPooling2D        ¦          0 ¦ (64, 27, 27) ¦
   ¦ Dropout             ¦          0 ¦ (64, 27, 27) ¦
-  ¦ BatchNormalization  ¦     93,312 ¦ (64, 27, 27) ¦
+  ¦ BatchNormalization  ¦        128 ¦ (64, 27, 27) ¦
   ¦ Flatten             ¦          0 ¦    (46,656,) ¦
   ¦ Dense               ¦ 11,944,192 ¦       (256,) ¦
   ¦ Activation: RELU    ¦          0 ¦       (256,) ¦
@@ -132,7 +161,7 @@ DIGITS Dataset Model Accuracy
   ¦ Dense               ¦      2,570 ¦        (10,) ¦
   +---------------------+------------+--------------+
 
-  TOTAL PARAMETERS: 12,109,578
+  TOTAL PARAMETERS: 11,966,282
 
 MNIST Dataset Model Results
 ===========================

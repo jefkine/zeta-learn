@@ -1,16 +1,12 @@
 # -*- coding: utf-8 -*-
 
 """
-Finite-difference test of the derivative of every objective class.
+Finite-difference test of the backward pass of every objective class.
 
-Convention checked. The trainer reports np.mean(loss) and hands the derivative straight to
-the backward pass, so the derivative is the gradient of the loss summed over the batch:
-for a batch of N samples it must equal N times the numerical gradient of the reported
-mean loss with respect to the predictions.
-
-CategoricalCrossEntropy.derivative returns predictions - targets, which is the gradient
-with respect to the logits of a preceding softmax. Its test differentiates the mean loss
-of softmax(logits) with respect to the logits and compares with N times that gradient.
+Convention checked. forward returns the mean loss over the batch (a scalar) and backward is
+the gradient of that scalar with respect to the predictions: no factor of the batch size and no
+composition with a softmax. For CategoricalCrossEntropy that gradient is -t / (N * p); its
+composition with a softmax gives (p - t) / N at the logits, which has its own test below.
 """
 
 import numpy as np
@@ -18,6 +14,7 @@ import pytest
 
 from gradcheck import numerical_gradient, assert_gradients_close
 
+from ztlearn.activations import ActivationFunction
 from ztlearn.objectives import ObjectiveFunction
 
 SEED  = 7
@@ -26,19 +23,6 @@ CLASS = 3
 
 # class name -> a registry key of that class
 KEYS = {cls.__name__: key for key, cls in ObjectiveFunction._functions.items()}
-
-# Strict expected failures. Each entry was run and seen to fail; see KNOWN_FAILURES.md.
-XFAIL = {
-    'HingeLoss'          : 'UNLISTED: HingeLoss reports the margin total divided by the class count, and its derivative counts the correct class among the violated margins (objectives.py:173, 192).',
-    'BinaryCrossEntropy' : 'UNLISTED: BinaryCrossEntropy sums over the batch axis and averages over the stacked pair, so the loss is 1/(2 * classes) of the sum its derivative differentiates (objectives.py:248-255).',
-    'KLDivergence'       : 'UNLISTED: KLDivergence.derivative is not the derivative of its loss (objectives.py:408-410).',
-    'HuberLoss'          : 'UNLISTED: HuberLoss.derivative returns one scalar, the sum over all elements, instead of an array shaped like the predictions (objectives.py:483).'
-}
-
-
-def softmax(logits):
-    shifted = np.exp(logits - np.max(logits, axis = 1, keepdims = True))
-    return shifted / np.sum(shifted, axis = 1, keepdims = True)
 
 
 def one_hot_targets(rng):
@@ -79,24 +63,22 @@ def huber_pair(rng):
             return predictions, targets
 
 
-def logits_pair(rng):
-    return rng.randn(BATCH, CLASS), one_hot_targets(rng)
+def category_pair(rng):
+    return rng.uniform(0.1, 0.9, (BATCH, CLASS)), one_hot_targets(rng)
 
 
-# class name -> (data generator, map from the differentiated array to the predictions)
+# class name -> data generator
 CASES = {
-    'MeanSquaredError'        : (normal_pair,      lambda x: x),
-    'HellingerDistance'       : (probability_pair, lambda x: x),
-    'HingeLoss'               : (hinge_pair,       lambda x: x),
-    'BinaryCrossEntropy'      : (binary_pair,      lambda x: x),
-    'CategoricalCrossEntropy' : (logits_pair,      softmax),
-    'KLDivergence'            : (probability_pair, lambda x: x),
-    'HuberLoss'               : (huber_pair,       lambda x: x)
+    'MeanSquaredError'        : normal_pair,
+    'HellingerDistance'       : probability_pair,
+    'HingeLoss'               : hinge_pair,
+    'BinaryCrossEntropy'      : binary_pair,
+    'CategoricalCrossEntropy' : category_pair,
+    'KLDivergence'            : probability_pair,
+    'HuberLoss'               : huber_pair
 }
 
-PARAMS = [pytest.param(name, id = name,
-                       marks = [pytest.mark.xfail(strict = True, reason = XFAIL[name])] if name in XFAIL else [])
-          for name in sorted(KEYS)]
+PARAMS = [pytest.param(name, id = name) for name in sorted(KEYS)]
 
 
 def test_every_objective_class_has_a_case():
@@ -105,16 +87,43 @@ def test_every_objective_class_has_a_case():
 
 @pytest.mark.parametrize('name', PARAMS)
 def test_derivative(name):
-    make_data, to_predictions = CASES[name]
-
-    rng                = np.random.RandomState(SEED)
-    differentiated, targets = make_data(rng)
-    objective          = ObjectiveFunction(KEYS[name])
+    rng                     = np.random.RandomState(SEED)
+    predictions, targets    = CASES[name](rng)
+    objective               = ObjectiveFunction(KEYS[name])
 
     def mean_loss():
-        return float(np.mean(objective.forward(to_predictions(differentiated), targets)))
+        return float(objective.forward(predictions, targets))
 
-    numeric  = numerical_gradient(mean_loss, differentiated)
-    analytic = objective.backward(to_predictions(differentiated), targets)
+    numeric  = numerical_gradient(mean_loss, predictions)
+    analytic = objective.backward(predictions, targets)
 
-    assert_gradients_close(analytic, BATCH * numeric)
+    assert np.ndim(objective.forward(predictions, targets)) == 0
+    assert_gradients_close(analytic, numeric)
+
+
+def test_categorical_crossentropy_through_softmax_gives_p_minus_t_over_n():
+    rng                  = np.random.RandomState(SEED)
+    logits               = rng.randn(BATCH, CLASS)
+    targets              = one_hot_targets(rng)
+    probabilities        = ActivationFunction('softmax').forward(logits)
+    grad_probabilities   = ObjectiveFunction('categorical_crossentropy').backward(probabilities, targets)
+    grad_logits          = ActivationFunction('softmax').backward(logits, grad_probabilities)
+
+    np.testing.assert_allclose(grad_logits, (probabilities - targets) / BATCH, rtol = 1e-10, atol = 1e-12)
+
+
+def test_loss_values_of_the_defined_reductions():
+    # hand-computed from the definitions: mean over samples of the sum over classes
+    p = np.array([[0.2, 0.8], [0.6, 0.4]])
+    t = np.array([[0., 1.], [1., 0.]])
+
+    expected_cce = (-np.log(0.8) - np.log(0.6)) / 2
+    expected_bce = ((-np.log(0.8) - np.log(0.8)) + (-np.log(0.6) - np.log(0.6))) / 2
+
+    assert ObjectiveFunction('cce').forward(p, t) == pytest.approx(expected_cce, abs = 1e-12)
+    assert ObjectiveFunction('bce').forward(p, t) == pytest.approx(expected_bce, abs = 1e-12)
+
+    # sample 0: classes 0 -> max(0, 3 - 1 + 1) = 3 ; sample 1: class 1 -> max(0, 0 - 2 + 1) = 0
+    scores = np.array([[3., 1.], [2., 0.]])
+    target = np.array([[0., 1.], [1., 0.]])
+    assert ObjectiveFunction('hinge').forward(scores, target) == pytest.approx((3 + 0) / 2, abs = 1e-12)

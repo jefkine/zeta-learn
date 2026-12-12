@@ -3,57 +3,38 @@
 import numpy as np
 
 from ..base import Layer
-from ztlearn.utils import clip_gradients as cg
-from ztlearn.initializers import InitializeWeights as init
 from ztlearn.activations import ActivationFunction as activate
-from ztlearn.optimizers import OptimizationFunction as optimizer
 
 
 class LSTM(Layer):
+
+    """
+    **Long Short-Term Memory**
+
+    With z_t = [x_t, h_(t-1)]:
+        f_t = gate(z_t W_forget + b_forget),  i_t = gate(z_t W_input + b_input),  o_t = gate(z_t W_output + b_output)
+        c~_t = activation(z_t W_cell + b_cell),  c_t = f_t * c_(t-1) + i_t * c~_t
+        h_t = o_t * activation(c_t),  out_t = h_t W_final + b_final
+    The hidden and cell states start at zero and are carried between time steps; the backward
+    pass is full backpropagation through time.
+
+    References:
+        [1] Long Short-Term Memory, Sepp Hochreiter and Jurgen Schmidhuber
+            * [http://www.bioinf.jku.at/publications/older/2604.pdf]
+        [2] Learning to Forget: Continual Prediction with LSTM
+            * [https://www.researchgate.net/publication/12292425]
+    """
 
     # (time_steps, input_dim) = input_shape
     # input_dim ==> vocabulary size
 
     def __init__(self, h_units, activation = None, input_shape = None, gate_activation = 'sigmoid'):
         self.h_units         = h_units # number of hidden states
-        self.activation      = activation # should be tanh by default
+        self.activation      = activation # tanh is used inside the layer when None; a name also appends that Activation layer
         self.input_shape     = input_shape
         self.gate_activation = gate_activation
 
-        self.init_method      = None
-        self.optimizer_kwargs = None
-
-        # gate weights
-        self.W_input  = None
-        self.W_forget = None
-        self.W_output = None
-
-        # gate bias
-        self.b_input  = None
-        self.b_forget = None
-        self.b_output = None
-
-        # cell weights
-        self.W_cell = None
-
-        # cell bias
-        self.b_cell = None
-
-        # final output weights
-        self.W_final = None
-
-        # final output bias
-        self.b_final = None
-
-        self.is_trainable = True
-
-    @property
-    def trainable(self):
-        return self.is_trainable
-
-    @trainable.setter
-    def trainable(self, is_trainable):
-        self.is_trainable = is_trainable
+        self.init_method = None
 
     @property
     def weight_initializer(self):
@@ -64,14 +45,6 @@ class LSTM(Layer):
         self.init_method = init_method
 
     @property
-    def weight_optimizer(self):
-        return self.optimizer_kwargs
-
-    @weight_optimizer.setter
-    def weight_optimizer(self, optimizer_kwargs = {}):
-        self.optimizer_kwargs = optimizer_kwargs
-
-    @property
     def layer_activation(self):
         return self.activation
 
@@ -80,166 +53,147 @@ class LSTM(Layer):
         self.activation = activation
 
     @property
-    def layer_parameters(self):
-        parameters = [
-            self.W_input,
-            self.W_forget,
-            self.W_output,
-            self.W_cell,
-            self.W_final,
-
-            self.b_input,
-            self.b_forget,
-            self.b_output,
-            self.b_cell,
-            self.b_final
-        ]
-        return sum([np.prod(param.shape) for param in parameters])
-
-    @property
     def output_shape(self):
         return self.input_shape
 
-    def prep_layer(self):
+    def create_parameters(self):
         _, input_dim = self.input_shape
-        z_dim        = self.h_units + input_dim # concatenate (h_units, vocabulary_size) vector
+        z_dim        = self.h_units + input_dim # concatenate (input_dim, h_units) vector
 
         # gate weights
-        self.W_input  = init(self.init_method).initialize_weights((z_dim, self.h_units))
-        self.W_forget = init(self.init_method).initialize_weights((z_dim, self.h_units))
-        self.W_output = init(self.init_method).initialize_weights((z_dim, self.h_units))
-
-        # gate bias
-        self.b_input  = np.zeros((self.h_units,))
-        self.b_forget = np.zeros((self.h_units,))
-        self.b_output = np.zeros((self.h_units,))
+        self.add_parameter('W_input',  self.initial_weights((z_dim, self.h_units)))
+        self.add_parameter('W_forget', self.initial_weights((z_dim, self.h_units)))
+        self.add_parameter('W_output', self.initial_weights((z_dim, self.h_units)))
 
         # cell weights
-        self.W_cell = init(self.init_method).initialize_weights((z_dim, self.h_units))
-
-        # cell bias
-        self.b_cell = np.zeros((self.h_units,))
+        self.add_parameter('W_cell',   self.initial_weights((z_dim, self.h_units)))
 
         # final output weights
-        self.W_final = init(self.init_method).initialize_weights((self.h_units, input_dim))
+        self.add_parameter('W_final',  self.initial_weights((self.h_units, input_dim)))
+
+        # gate bias
+        self.add_parameter('b_input',  np.zeros((self.h_units,)))
+        self.add_parameter('b_forget', np.zeros((self.h_units,)))
+        self.add_parameter('b_output', np.zeros((self.h_units,)))
+
+        # cell bias
+        self.add_parameter('b_cell',   np.zeros((self.h_units,)))
 
         # final output bias
-        self.b_final = np.zeros((input_dim,))
+        self.add_parameter('b_final',  np.zeros((input_dim,)))
 
-    def pass_forward(self, inputs, train_mode = True):
+    def forward(self, inputs, training = False):
         self.inputs = inputs
         batch_size, time_steps, input_dim = inputs.shape
 
-        self.forget     = np.zeros((batch_size, time_steps, self.h_units))
-        self.input      = np.zeros((batch_size, time_steps, self.h_units))
-        self.output     = np.zeros((batch_size, time_steps, self.h_units))
-        self.states     = np.zeros((batch_size, time_steps, self.h_units))
-        self.cell_tilde = np.zeros((batch_size, time_steps, self.h_units))
-        self.cell       = np.zeros((batch_size, time_steps, self.h_units))
-        self.final      = np.zeros((batch_size, time_steps, input_dim))
+        gate = activate(self.gate_activation)
+        act  = activate(self.activation or 'tanh')
 
-        self.z = np.concatenate((self.inputs, self.states), axis = 2)
+        shape = (batch_size, time_steps, self.h_units)
+
+        self.forget_in, self.input_in, self.output_in, self.cell_tilde_in = (np.zeros(shape) for _ in range(4))
+        self.forget, self.input, self.output, self.cell_tilde              = (np.zeros(shape) for _ in range(4))
+
+        self.cell   = np.zeros((batch_size, time_steps + 1, self.h_units)) # cell[:, t + 1] is c_t, cell[:, 0] is the zero initial cell
+        self.states = np.zeros((batch_size, time_steps + 1, self.h_units)) # states[:, t + 1] is h_t, states[:, 0] is the zero initial state
+        self.final  = np.zeros((batch_size, time_steps, input_dim))
+        self.z      = np.zeros((batch_size, time_steps, input_dim + self.h_units))
 
         for t in range(time_steps):
-            self.forget[:, t]     = activate(self.gate_activation).forward(np.dot(self.z[:, t], self.W_forget) + self.b_forget)
-            self.input[:, t]      = activate(self.gate_activation).forward(np.dot(self.z[:, t], self.W_input) + self.b_input)
-            self.cell_tilde[:, t] = activate(self.activation).forward(np.dot(self.z[:, t], self.W_cell) + self.b_cell)
-            self.cell[:, t]       = self.forget[:, t] * self.cell[:, t - 1] + self.input[:, t] * self.cell_tilde[:, t]
-            self.output[:, t]     = activate(self.gate_activation).forward(np.dot(self.z[:, t], self.W_output) + self.b_output)
-            self.states[:, t]     = self.output[:, t] * activate(self.activation).forward(self.cell[:, t])
+            self.z[:, t] = np.concatenate((inputs[:, t], self.states[:, t]), axis = 1)
+
+            self.forget_in[:, t]     = self.z[:, t] @ self.W_forget.value + self.b_forget.value
+            self.input_in[:, t]      = self.z[:, t] @ self.W_input.value + self.b_input.value
+            self.output_in[:, t]     = self.z[:, t] @ self.W_output.value + self.b_output.value
+            self.cell_tilde_in[:, t] = self.z[:, t] @ self.W_cell.value + self.b_cell.value
+
+            self.forget[:, t]     = gate.forward(self.forget_in[:, t])
+            self.input[:, t]      = gate.forward(self.input_in[:, t])
+            self.output[:, t]     = gate.forward(self.output_in[:, t])
+            self.cell_tilde[:, t] = act.forward(self.cell_tilde_in[:, t])
+
+            self.cell[:, t + 1]   = self.forget[:, t] * self.cell[:, t] + self.input[:, t] * self.cell_tilde[:, t]
+            self.states[:, t + 1] = self.output[:, t] * act.forward(self.cell[:, t + 1])
 
             # logits
-            self.final[:, t] = np.dot(self.states[:, t], self.W_final) + self.b_final
-
-        if not train_mode:
-            return activate('softmax').forward(self.final) # if mode is not training
+            self.final[:, t] = self.states[:, t + 1] @ self.W_final.value + self.b_final.value
 
         return self.final
 
-    def pass_backward(self, grad, epoch_num, batch_num, batch_size):
-        _, time_steps, _ = grad.shape
-        next_grad = np.zeros_like(grad)
+    def backward(self, grad):
+        _, time_steps, input_dim = grad.shape
+        next_grad = np.zeros(self.inputs.shape)
 
-        if self.is_trainable:
+        gate = activate(self.gate_activation)
+        act  = activate(self.activation or 'tanh')
 
-            dW_forget = np.zeros_like(self.W_forget)
-            dW_input  = np.zeros_like(self.W_input)
-            dW_output = np.zeros_like(self.W_output)
-            dW_cell   = np.zeros_like(self.W_cell)
-            dW_final  = np.zeros_like(self.W_final)
+        if self.trainable:
+            dW_forget = np.zeros_like(self.W_forget.value)
+            dW_input  = np.zeros_like(self.W_input.value)
+            dW_output = np.zeros_like(self.W_output.value)
+            dW_cell   = np.zeros_like(self.W_cell.value)
+            dW_final  = np.zeros_like(self.W_final.value)
 
-            db_forget = np.zeros_like(self.b_forget)
-            db_input  = np.zeros_like(self.b_input)
-            db_output = np.zeros_like(self.b_output)
-            db_cell   = np.zeros_like(self.b_cell)
-            db_final  = np.zeros_like(self.b_final)
+            db_forget = np.zeros_like(self.b_forget.value)
+            db_input  = np.zeros_like(self.b_input.value)
+            db_output = np.zeros_like(self.b_output.value)
+            db_cell   = np.zeros_like(self.b_cell.value)
+            db_final  = np.zeros_like(self.b_final.value)
 
-            dstates     = np.zeros_like(self.states)
-            dcell       = np.zeros_like(self.cell)
-            dcell_tilde = np.zeros_like(self.cell_tilde)
-            dforget     = np.zeros_like(self.forget)
-            dinput      = np.zeros_like(self.input)
-            doutput     = np.zeros_like(self.output)
+        dstates_next = np.zeros_like(self.states[:, 0])
+        dcell_next   = np.zeros_like(self.cell[:, 0])
 
-            dcell_next   = np.zeros_like(self.cell)
-            dstates_next = np.zeros_like(self.states)
+        for t in np.arange(time_steps)[::-1]: # reversed
+            dstates = grad[:, t] @ self.W_final.value.T + dstates_next
 
-            for t in np.arange(time_steps)[::-1]: # reversed
+            # h_t = o * act(c_t)
+            doutput = act.forward(self.cell[:, t + 1]) * dstates
+            dcell   = act.backward(self.cell[:, t + 1], self.output[:, t] * dstates) + dcell_next
 
-                dW_final += np.dot(self.states[:, t].T, grad[:, t])
-                db_final += np.sum(grad[:, t], axis = 0)
+            # c_t = f * c_(t-1) + i * c~
+            dcell_tilde = self.input[:, t] * dcell
+            dinput      = self.cell_tilde[:, t] * dcell
+            dforget     = self.cell[:, t] * dcell
+            dcell_next  = self.forget[:, t] * dcell
 
-                dstates[:, t]  = np.dot(grad[:, t], self.W_final.T)
-                dstates[:, t] += dstates_next[:, t]
-                next_grad      = np.dot(dstates, self.W_final)
+            doutput_in     = gate.backward(self.output_in[:, t], doutput)
+            dinput_in      = gate.backward(self.input_in[:, t], dinput)
+            dforget_in     = gate.backward(self.forget_in[:, t], dforget)
+            dcell_tilde_in = act.backward(self.cell_tilde_in[:, t], dcell_tilde)
 
-                doutput[:,t]  = activate(self.activation).backward(self.cell[:, t]) * dstates[:, t]
-                doutput[:,t]  = activate(self.gate_activation).backward(self.output[:, t]) * doutput[:,t]
-                dW_output    += np.dot(self.z[:, t].T, doutput[:, t])
-                db_output    += np.sum(doutput[:, t], axis = 0)
+            dz = (dforget_in @ self.W_forget.value.T + dinput_in @ self.W_input.value.T +
+                  doutput_in @ self.W_output.value.T + dcell_tilde_in @ self.W_cell.value.T)
 
-                dcell[:, t]       += self.output[:, t] * dstates[:, t] * activate(self.activation).backward(self.cell[:, t])
-                dcell[:, t]       += dcell_next[:, t]
-                dcell_tilde[:, t]  = dcell[:, t] * self.input[:, t]
-                dcell_tilde[:, t]  = dcell_tilde[:, t] * activate(self.activation).backward(dcell_tilde[:, t])
-                dW_cell           += np.dot(self.z[:, t].T, dcell[:, t])
-                db_cell           += np.sum(dcell[:, t], axis = 0)
+            next_grad[:, t] = dz[:, :input_dim]
+            dstates_next    = dz[:, input_dim:]
 
-                dinput[:, t]  = self.cell_tilde[:, t] * dcell[:, t]
-                dinput[:, t]  = activate(self.gate_activation).backward(self.input[:, t]) * dinput[:, t]
-                dW_input     += np.dot(self.z[:, t].T, dinput[:, t])
-                db_input     += np.sum(dinput[:, t], axis = 0)
+            if self.trainable:
+                dW_final  += self.states[:, t + 1].T @ grad[:, t]
+                db_final  += np.sum(grad[:, t], axis = 0)
 
-                dforget[:, t]  = self.cell[:, t - 1] * dcell[:, t]
-                dforget[:, t]  = activate(self.gate_activation).backward(self.forget[:, t]) * dforget[:, t]
-                dW_forget     += np.dot(self.z[:, t].T, dforget[:, t])
-                db_forget     += np.sum(dforget[:, t], axis = 0)
+                dW_output += self.z[:, t].T @ doutput_in
+                db_output += np.sum(doutput_in, axis = 0)
 
-                dz_forget = np.dot(dforget[:, t], self.W_forget.T)
-                dz_input  = np.dot(dinput[:, t], self.W_input.T)
-                dz_output = np.dot(doutput[:, t], self.W_output.T)
-                dz_cell   = np.dot(dcell[:, t], self.W_cell.T)
+                dW_cell   += self.z[:, t].T @ dcell_tilde_in
+                db_cell   += np.sum(dcell_tilde_in, axis = 0)
 
-                dz                 = dz_forget + dz_input + dz_output + dz_cell
-                dstates_next[:, t] = dz[:,:self.h_units]
-                dcell_next         = self.forget * dcell
+                dW_input  += self.z[:, t].T @ dinput_in
+                db_input  += np.sum(dinput_in, axis = 0)
 
-            # optimize weights and bias
-            self.W_final  = optimizer(self.optimizer_kwargs).update(self.W_final, cg(dW_final), epoch_num, batch_num, batch_size)
-            self.b_final  = optimizer(self.optimizer_kwargs).update(self.b_final, cg(db_final), epoch_num, batch_num, batch_size)
+                dW_forget += self.z[:, t].T @ dforget_in
+                db_forget += np.sum(dforget_in, axis = 0)
 
-            self.W_forget = optimizer(self.optimizer_kwargs).update(self.W_forget, cg(dW_forget), epoch_num, batch_num, batch_size)
-            self.b_forget = optimizer(self.optimizer_kwargs).update(self.b_forget, cg(db_forget), epoch_num, batch_num, batch_size)
+        if self.trainable:
+            self.W_input.grad  = dW_input
+            self.W_forget.grad = dW_forget
+            self.W_output.grad = dW_output
+            self.W_cell.grad   = dW_cell
+            self.W_final.grad  = dW_final
 
-            self.W_input  = optimizer(self.optimizer_kwargs).update(self.W_input, cg(dW_input), epoch_num, batch_num, batch_size)
-            self.b_input  = optimizer(self.optimizer_kwargs).update(self.b_input, cg(db_input), epoch_num, batch_num, batch_size)
-
-            self.W_output = optimizer(self.optimizer_kwargs).update(self.W_output, cg(dW_output), epoch_num, batch_num, batch_size)
-            self.b_output = optimizer(self.optimizer_kwargs).update(self.b_output, cg(db_output), epoch_num, batch_num, batch_size)
-
-            self.W_cell   = optimizer(self.optimizer_kwargs).update(self.W_cell, cg(dW_cell), epoch_num, batch_num, batch_size)
-            self.b_cell   = optimizer(self.optimizer_kwargs).update(self.b_cell, cg(db_cell), epoch_num, batch_num, batch_size)
-
-        # endif self.is_trainable
+            self.b_input.grad  = db_input
+            self.b_forget.grad = db_forget
+            self.b_output.grad = db_output
+            self.b_cell.grad   = db_cell
+            self.b_final.grad  = db_final
 
         return next_grad
