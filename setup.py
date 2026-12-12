@@ -13,7 +13,7 @@ URL             = 'https://github.com/jefkine/zeta-learn'
 DOWLOAD_URL     = 'https://github.com/jefkine/zeta-learn/archive/master.zip'
 EMAIL           = 'jefkine@gmail.com'
 AUTHOR          = 'Jefkine Kafunah'
-REQUIRES_PYTHON = '>=3.5.0'
+REQUIRES_PYTHON = '>=3.9'
 VERSION         = None
 REQUIRED        = ['numpy', 'matplotlib', 'scipy', 'pandas']
 
@@ -49,7 +49,7 @@ setup(
         'Intended Audience :: Science/Research',
         'License :: OSI Approved :: MIT License',
         'Programming Language :: Python :: 3',
-        'Programming Language :: Python :: 3.6',
+        'Programming Language :: Python :: 3.9',
         'Topic :: Software Development :: Libraries',
         'Topic :: Software Development :: Libraries :: Python Modules',
         'Topic :: Scientific/Engineering :: Artificial Intelligence'
