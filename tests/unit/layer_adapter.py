@@ -12,6 +12,7 @@ alone, so a parameter gradient is read from p.grad.
 """
 
 import numpy as np
+from ztlearn import backend as B
 
 # the parameters each layer class creates when it is built, by attribute name (the short name)
 PARAMETERS = {
@@ -59,7 +60,7 @@ def build_layer(layer, input_shape = None, initializer = 'he_uniform', seed = No
 
 def seed_library_random(seed):
     """ seed the random source the library draws from (the global numpy generator) """
-    np.random.seed(seed)
+    B.seed(seed)
 
 
 def parameters(layer):

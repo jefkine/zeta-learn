@@ -36,36 +36,38 @@ class Optimizer(object):
 
         if current_epoch == 1: return float(self.lr)
 
-        if hasattr(self, 'step_size') and isinstance(self.step_size, numbers.Integral):
+        step_size = self.step_size if hasattr(self, 'step_size') and isinstance(self.step_size, numbers.Integral) else None
+        settings  = (self.lr, self.decay_func, self.decay_rate, self.min_lr, self.max_lr, step_size)
 
-            return float(decayer(self.lr,
-                                          self.decay_func,
-                                          self.decay_rate,
-                                          current_epoch,
-                                          self.min_lr,
-                                          self.max_lr,
-                                          self.step_size).decompose)
+        # the decay object is built once and rebuilt only when one of its settings changes
+        if getattr(self, '_decay_settings', None) != settings:
+            arguments = {'lr': self.lr, 'name': self.decay_func, 'decay': self.decay_rate, 'min_lr': self.min_lr, 'max_lr': self.max_lr}
+            if step_size is not None:
+                arguments['step_size'] = step_size
+            self._decay          = decayer(**arguments)
+            self._decay_settings = settings
 
-        return float(decayer(self.lr,
-                                      self.decay_func,
-                                      self.decay_rate,
-                                      current_epoch,
-                                      self.min_lr,
-                                      self.max_lr).decompose)
+        return float(self._decay.value(current_epoch))
 
-    def update_rule(self, value, grad, state, step_count, lr):
+    def update_rule(self, value, grad, state, scratch, step_count, lr):
         """
-        The update of one parameter. Returns (new value, new state dict) and changes neither
-        ``value`` nor ``state``.
+        The update of one parameter. Changes ``value`` and the arrays of ``state`` in place
+        (through the backend's in-place-or-return functions) and returns the new value. ``scratch``
+        is a list of work arrays shaped like ``value``; ``grad`` is only read.
         """
         raise NotImplementedError
+
+    # state arrays (named, zero at the start) and the number of work arrays each optimizer needs
+    state_names  = ()
+    num_scratch  = 0
 
     def step(self, parameters, epoch_num = 0):
         """
         Update every parameter that is trainable and has a gradient. State and step count are
-        kept per parameter name; skipped parameters keep both. ``p.grad`` is left as it is.
-        Raises ValueError, before anything is updated, for duplicate names or a gradient whose
-        shape differs from the value's.
+        kept per parameter name; skipped parameters keep both. ``p.grad`` is left as it is and
+        no reference to it is kept. On the numpy backend the value and the state are written in
+        place. Raises ValueError, before anything is updated, for duplicate names or a gradient
+        whose shape differs from the value's.
         """
 
         parameters = list(parameters)
@@ -79,22 +81,21 @@ class Optimizer(object):
                 raise ValueError('optimizer step: gradient of {!r} has shape {} but its value has shape {}'.format(
                                   p.name, B.shape(p.grad), B.shape(p.value)))
 
-        lr      = self.get_learning_rate(epoch_num)
-        updates = []
+        lr = self.get_learning_rate(epoch_num)
         for p in parameters:
             if not p.trainable or p.grad is None:
                 continue
 
-            record     = self.parameter_states.get(p.name, {'t': 0, 'state': {}})
-            step_count = record['t'] + 1
-            new_value, new_state = self.update_rule(B.asarray(p.value), B.asarray(p.grad), record['state'], step_count, lr)
+            value  = B.asarray(p.value)
+            record = self.parameter_states.get(p.name)
+            if record is None or any(B.shape(a) != B.shape(value) or B.dtype(a) != B.dtype(value) for a in list(record['state'].values()) + record['scratch']):
+                record = {'t'       : 0 if record is None else record['t'],
+                          'state'   : {name: B.zeros_like(value) for name in self.state_names},
+                          'scratch' : [B.zeros_like(value) for _ in range(self.num_scratch)]}
+                self.parameter_states[p.name] = record
 
-            updates.append((p, new_value, {'t': step_count, 'state': new_state}))
-
-        # commit only after every update was computed
-        for p, new_value, new_record in updates:
-            p.value                       = new_value
-            self.parameter_states[p.name] = new_record
+            record['t'] = record['t'] + 1
+            p.value = self.update_rule(value, B.asarray(p.grad), record['state'], record['scratch'], record['t'], lr)
 
 
 class GD:
@@ -145,8 +146,12 @@ class SGD(Optimizer):
         super(SGD, self).__init__(**kwargs)
         self.lr = kwargs['lr'] if 'lr' in kwargs else 0.01
 
-    def update_rule(self, value, grad, state, step_count, lr):
-        return value - lr * grad, {}
+    num_scratch = 1
+
+    def update_rule(self, value, grad, state, scratch, step_count, lr):
+        s = B.multiply_into(scratch[0], grad, lr)
+
+        return B.isub(value, s)
 
 
 class SGDMomentum(Optimizer):
@@ -182,10 +187,16 @@ class SGDMomentum(Optimizer):
         self.lr       = kwargs['lr']       if 'lr'       in kwargs else 0.01
         self.momentum = kwargs['momentum'] if 'momentum' in kwargs else 0.1
 
-    def update_rule(self, value, grad, state, step_count, lr):
-        velocity = self.momentum * state.get('velocity', 0.) - lr * grad
+    state_names = ('velocity',)
+    num_scratch = 1
 
-        return value + velocity, {'velocity': velocity}
+    def update_rule(self, value, grad, state, scratch, step_count, lr):
+        s = B.multiply_into(scratch[0], grad, lr)
+
+        state['velocity'] = B.imul(state['velocity'], self.momentum)
+        state['velocity'] = B.isub(state['velocity'], s)
+
+        return B.iadd(value, state['velocity'])
 
 
 class Adam(Optimizer):
@@ -218,14 +229,28 @@ class Adam(Optimizer):
         self.beta1   = kwargs['beta1']   if 'beta1'   in kwargs else 0.9
         self.beta2   = kwargs['beta2']   if 'beta2'   in kwargs else 0.999
 
-    def update_rule(self, value, grad, state, step_count, lr):
-        m = self.beta1 * state.get('m', 0.) + (1 - self.beta1) * grad
-        v = self.beta2 * state.get('v', 0.) + (1 - self.beta2) * B.square(grad)
+    state_names = ('m', 'v')
+    num_scratch = 2
 
-        m_hat = m / (1 - (self.beta1 ** step_count))
-        v_hat = v / (1 - (self.beta2 ** step_count))
+    def update_rule(self, value, grad, state, scratch, step_count, lr):
+        s, s2 = scratch
 
-        return value - lr * m_hat / (B.sqrt(v_hat) + self.epsilon), {'m': m, 'v': v}
+        state['m'] = B.imul(state['m'], self.beta1)
+        state['m'] = B.iaddscaled(state['m'], grad, 1 - self.beta1, s)
+
+        state['v'] = B.imul(state['v'], self.beta2)
+        s          = B.square_into(s, grad)
+        s          = B.imul(s, 1 - self.beta2)
+        state['v'] = B.iadd(state['v'], s)
+
+        s2 = B.divide_into(s2, state['v'], 1 - (self.beta2 ** step_count))
+        s2 = B.sqrt_into(s2, s2)
+        s2 = B.iadd(s2, self.epsilon)
+
+        s  = B.multiply_into(s, state['m'], lr / (1 - (self.beta1 ** step_count)))
+        s  = B.idiv(s, s2)
+
+        return B.isub(value, s)
 
 
 class Adamax(Optimizer):
@@ -260,13 +285,24 @@ class Adamax(Optimizer):
         self.beta1   = kwargs['beta1']   if 'beta1'   in kwargs else 0.9
         self.beta2   = kwargs['beta2']   if 'beta2'   in kwargs else 0.999
 
-    def update_rule(self, value, grad, state, step_count, lr):
-        m = self.beta1 * state.get('m', 0.) + (1 - self.beta1) * grad
-        u = B.maximum(self.beta2 * state.get('u', 0.), B.abs(grad))
+    state_names = ('m', 'u')
+    num_scratch = 1
 
-        lr_t = lr / (1 - (self.beta1 ** step_count))
+    def update_rule(self, value, grad, state, scratch, step_count, lr):
+        s = scratch[0]
 
-        return value - lr_t * m / (u + self.epsilon), {'m': m, 'u': u}
+        state['m'] = B.imul(state['m'], self.beta1)
+        state['m'] = B.iaddscaled(state['m'], grad, 1 - self.beta1, s)
+
+        state['u'] = B.imul(state['u'], self.beta2)
+        s          = B.abs_into(s, grad)
+        state['u'] = B.maximum_into(state['u'], state['u'], s)
+
+        s = B.add_into(s, state['u'], self.epsilon)
+        s = B.divide_into(s, state['m'], s)
+        s = B.imul(s, lr / (1 - (self.beta1 ** step_count)))
+
+        return B.isub(value, s)
 
 
 class AdaGrad(Optimizer):
@@ -296,10 +332,20 @@ class AdaGrad(Optimizer):
         self.lr      = kwargs['lr']      if 'lr'      in kwargs else 0.01
         self.epsilon = kwargs['epsilon'] if 'epsilon' in kwargs else 1e-8
 
-    def update_rule(self, value, grad, state, step_count, lr):
-        cache = state.get('cache', 0.) + B.square(grad)
+    state_names = ('cache',)
+    num_scratch = 1
 
-        return value - lr * grad / (B.sqrt(cache) + self.epsilon), {'cache': cache}
+    def update_rule(self, value, grad, state, scratch, step_count, lr):
+        s = B.square_into(scratch[0], grad)
+
+        state['cache'] = B.iadd(state['cache'], s)
+
+        s = B.sqrt_into(s, state['cache'])
+        s = B.iadd(s, self.epsilon)
+        s = B.divide_into(s, grad, s)
+        s = B.imul(s, lr)
+
+        return B.isub(value, s)
 
 
 class Adadelta(Optimizer):
@@ -331,14 +377,32 @@ class Adadelta(Optimizer):
         self.epsilon = kwargs['epsilon'] if 'epsilon' in kwargs else 1e-6
         self.rho     = kwargs['rho']     if 'rho'     in kwargs else 0.9
 
-    def update_rule(self, value, grad, state, step_count, lr):
-        cache = self.rho * state.get('cache', 0.) + (1 - self.rho) * B.square(grad)
-        delta = state.get('delta', 0.)
+    state_names = ('cache', 'delta')
+    num_scratch = 2
 
-        update = ((delta + self.epsilon) ** 0.5) / B.sqrt(cache + self.epsilon) * grad # delta starts as a Python float
-        delta  = self.rho * delta + (1 - self.rho) * B.square(update)
+    def update_rule(self, value, grad, state, scratch, step_count, lr):
+        s, s2 = scratch
 
-        return value - lr * update, {'cache': cache, 'delta': delta}
+        state['cache'] = B.imul(state['cache'], self.rho)
+        s              = B.square_into(s, grad)
+        s              = B.imul(s, 1 - self.rho)
+        state['cache'] = B.iadd(state['cache'], s)
+
+        s  = B.add_into(s, state['delta'], self.epsilon)
+        s  = B.sqrt_into(s, s)
+        s2 = B.add_into(s2, state['cache'], self.epsilon)
+        s2 = B.sqrt_into(s2, s2)
+        s  = B.idiv(s, s2)
+        s  = B.imul(s, grad) # the update
+
+        state['delta'] = B.imul(state['delta'], self.rho)
+        s2             = B.square_into(s2, s)
+        s2             = B.imul(s2, 1 - self.rho)
+        state['delta'] = B.iadd(state['delta'], s2)
+
+        s = B.imul(s, lr)
+
+        return B.isub(value, s)
 
 
 class RMSprop(Optimizer):
@@ -369,10 +433,22 @@ class RMSprop(Optimizer):
         self.epsilon = kwargs['epsilon'] if 'epsilon' in kwargs else 1e-6
         self.rho     = kwargs['rho']     if 'rho'     in kwargs else 0.9
 
-    def update_rule(self, value, grad, state, step_count, lr):
-        cache = self.rho * state.get('cache', 0.) + (1 - self.rho) * B.square(grad)
+    state_names = ('cache',)
+    num_scratch = 1
 
-        return value - lr * grad / (B.sqrt(cache) + self.epsilon), {'cache': cache}
+    def update_rule(self, value, grad, state, scratch, step_count, lr):
+        s = B.square_into(scratch[0], grad)
+        s = B.imul(s, 1 - self.rho)
+
+        state['cache'] = B.imul(state['cache'], self.rho)
+        state['cache'] = B.iadd(state['cache'], s)
+
+        s = B.sqrt_into(s, state['cache'])
+        s = B.iadd(s, self.epsilon)
+        s = B.divide_into(s, grad, s)
+        s = B.imul(s, lr)
+
+        return B.isub(value, s)
 
 
 class NesterovAcceleratedGradient(Optimizer):
@@ -405,11 +481,20 @@ class NesterovAcceleratedGradient(Optimizer):
         self.lr            = kwargs['lr']       if 'lr'       in kwargs else 0.001
         self.momentum      = kwargs['momentum'] if 'momentum' in kwargs else 0.9
 
-    def update_rule(self, value, grad, state, step_count, lr):
-        velocity_prev = state.get('velocity', 0.)
-        velocity      = self.momentum * velocity_prev - lr * grad
+    state_names = ('velocity',)
+    num_scratch = 1
 
-        return value - self.momentum * velocity_prev + (1 + self.momentum) * velocity, {'velocity': velocity}
+    def update_rule(self, value, grad, state, scratch, step_count, lr):
+        s = B.multiply_into(scratch[0], state['velocity'], self.momentum)
+        value = B.isub(value, s)                                     # value - momentum * previous velocity
+
+        state['velocity'] = B.imul(state['velocity'], self.momentum)
+        s                 = B.multiply_into(s, grad, lr)
+        state['velocity'] = B.isub(state['velocity'], s)             # momentum * previous velocity - lr * grad
+
+        s = B.multiply_into(s, state['velocity'], 1 + self.momentum)
+
+        return B.iadd(value, s)
 
 
 class OptimizationFunction:

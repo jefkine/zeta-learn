@@ -42,8 +42,9 @@ Objectives use the mean convention: ``objective.backward`` is the gradient of th
 ``model.parameters()``. Optimizer state is kept inside the optimizer, per parameter name, so
 ``model.compile`` builds the optimizer once. Layers added to a model are named
 ``<layer_prefix><class name>_<k>`` (``Sequential(layer_prefix = 'encoder_')``), which keeps parameter
-names unique when models are stacked with ``layers.extend``. Initializers draw from numpy's global
-generator: call ``np.random.seed(n)`` for repeatable weights.
+names unique when models are stacked with ``layers.extend``. Arrays are ``float32`` by default
+(``backend.set_floatx('float64')`` changes it). Initializers and dropout draw from the backend's own
+generator: call ``backend.seed(n)`` for repeatable runs; ``np.random.seed`` has no effect on them.
 
 .. code:: python
 

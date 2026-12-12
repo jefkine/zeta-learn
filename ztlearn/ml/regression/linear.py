@@ -34,6 +34,8 @@ class LinearRegression(Regression):
     @LogIfBusy
     def fit_OLS(self, inputs, targets, verbose = True):
         fit_stats    = {"train_loss": [], "train_acc": [], "valid_loss": [], "valid_acc": []}
+        inputs       = B.asarray(inputs,  dtype = B.floatx())
+        targets      = B.asarray(targets, dtype = B.floatx())
         inputs       = B.column_stack((B.ones((inputs.shape[0],)), inputs))
         self.weights = Parameter(B.linalg_inv(B.transpose(inputs) @ inputs) @ B.transpose(inputs) @ targets, 'regression/weights')
 

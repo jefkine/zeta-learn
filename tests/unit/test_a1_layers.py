@@ -1,4 +1,5 @@
 import numpy as np
+from ztlearn import backend as B
 import pytest
 
 from ztlearn.dl.layers import (Conv2D, ConvLoop2D, ConvToeplitzMat, MaxPooling2D, AveragePool2D, Embedding,
@@ -95,7 +96,7 @@ def test_dense_gradients_by_hand():
 
 
 def test_dropout_keeps_dtype_and_scale():
-    np.random.seed(0)
+    B.seed(0)
     layer = Dropout(0.5)
     x   = np.ones((50, 50), dtype = 'float32')
     out = layer.forward(x, True)

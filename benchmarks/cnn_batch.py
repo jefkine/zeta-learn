@@ -12,6 +12,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 
+from ztlearn import backend as B
 from ztlearn.optimizers import Adam
 from ztlearn.dl.models import Sequential
 from ztlearn.dl.layers import BatchNormalization, Conv2D
@@ -50,11 +51,12 @@ def build_model(size):
     return model
 
 
-def run_size(size, repeats, warmup, batch_size):
-    np.random.seed(SEED)
+def run_size(size, repeats, warmup, batch_size, floatx):
+    B.set_floatx(floatx)
+    B.seed(SEED)
     rng    = np.random.RandomState(SEED)
-    data   = rng.rand(batch_size, 1, size, size).astype(np.float64)
-    labels = np.eye(10, dtype = np.float64)[rng.randint(0, 10, batch_size)]
+    data   = rng.rand(batch_size, 1, size, size).astype(floatx)
+    labels = np.eye(10, dtype = floatx)[rng.randint(0, 10, batch_size)]
     model  = build_model(size)
 
     # batch_num counts from 1 across warmup and timed batches, as Trainer.fit does
@@ -77,7 +79,7 @@ def run_size(size, repeats, warmup, batch_size):
     return {'model'      : 'cnn_{0}x{0}'.format(size),
             'input_size' : size,
             'batch_size' : batch_size,
-            'dtype'      : 'float64',
+            'dtype'      : B.floatx(),
             'optimizer'  : 'adam',
             'repeats'    : repeats,
             'warmup'     : warmup,
@@ -93,13 +95,14 @@ def main():
     parser.add_argument('--repeats', type = positive_int(1), default = 5, help = 'timed batches per size')
     parser.add_argument('--warmup', type = positive_int(0), default = 1, help = 'untimed batches before timing')
     parser.add_argument('--batch-size', type = positive_int(1), default = 128, help = 'batch size')
+    parser.add_argument('--floatx', choices = ['float32', 'float64'], default = 'float32', help = 'float type (default: float32)')
     parser.add_argument('--json', default = None, help = 'also write the results to this path')
     args = parser.parse_args()
 
     sizes   = [8, 28] if args.size == 'all' else [int(args.size)]
     results = []
     for size in sizes:
-        result = run_size(size, args.repeats, args.warmup, args.batch_size)
+        result = run_size(size, args.repeats, args.warmup, args.batch_size, args.floatx)
         results.append(result)
         print('{0}: median {1:.1f} ms, min {2:.1f} ms'.format(result['model'], result['median_ms'], result['min_ms']))
 

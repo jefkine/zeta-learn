@@ -273,7 +273,7 @@ class Identity(WeightInitializer):
     """
 
     def weights(self, shape):
-        return B.eye(shape[0], shape[1], dtype = 'float32')
+        return B.eye(shape[0], shape[1])
 
     @property
     def init_name(self):

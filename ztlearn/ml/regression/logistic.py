@@ -32,6 +32,8 @@ class LogisticRegression:
     @LogIfBusy
     def fit(self, inputs, targets, verbose = False):
         fit_stats    = {"train_loss": [], "train_acc": [], "valid_loss": [], "valid_acc": []}
+        inputs       = B.asarray(inputs,  dtype = B.floatx())
+        targets      = B.asarray(targets, dtype = B.floatx())
         self.weights = Parameter(self.init_method.initialize_weights((inputs.shape[1], )), 'logistic_regression/weights')
 
         self.optimizer.parameter_states = {} # fresh optimizer state for fresh weights
@@ -69,6 +71,8 @@ class LogisticRegression:
     def fit_NR(self, inputs, targets, verbose = False):
         ''' Newton-Raphson Method '''
         fit_stats = {"train_loss": [], "train_acc": [], "valid_loss": [], "valid_acc": []}
+        inputs    = B.asarray(inputs,  dtype = B.floatx())
+        targets   = B.asarray(targets, dtype = B.floatx())
         self.weights = Parameter(self.init_method.initialize_weights((inputs.shape[1], )), 'logistic_regression/weights')
 
         for i in range(self.epochs):
@@ -100,4 +104,6 @@ class LogisticRegression:
         return fit_stats
 
     def predict(self, inputs):
-        return B.astype(B.round(self.activate.forward(inputs @ self.weights.value)), 'int64')
+        inputs = B.asarray(inputs, dtype = B.floatx())
+
+        return B.round(self.activate.forward(inputs @ self.weights.value))

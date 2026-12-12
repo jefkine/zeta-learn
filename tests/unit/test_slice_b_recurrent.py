@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 import numpy as np
+from ztlearn import backend as B
 import pytest
 
 from ztlearn.dl.layers import RNN, GRU, LSTM
@@ -13,7 +14,7 @@ FACTORIES = {
 
 
 def build(name):
-    np.random.seed(0)
+    B.seed(0)
     layer = FACTORIES[name]()
     layer.build((6, 4))
 

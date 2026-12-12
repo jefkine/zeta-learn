@@ -35,10 +35,11 @@ __all__ = [
     'take', 'nonzero', 'index_update',
 
     # random
-    'normal', 'uniform', 'dropout_mask', 'permutation', 'randint', 'random_state',
+    'seed', 'normal', 'uniform', 'dropout_mask', 'permutation', 'randint', 'random_state',
 
     # in-place-or-return
-    'iadd', 'isub', 'imul',
+    'iadd', 'isub', 'imul', 'idiv', 'iaddscaled', 'add_into', 'subtract_into', 'multiply_into', 'divide_into',
+    'square_into', 'sqrt_into', 'abs_into', 'maximum_into',
 
     # network primitives
     'conv2d_forward', 'conv2d_backward', 'max_pool2d_forward', 'max_pool2d_backward', 'avg_pool2d_forward',
@@ -55,7 +56,7 @@ __all__ = [
 #-----------------------------------------------------------------------------#
 
 _FLOAT_TYPES = ('float32', 'float64')
-_FLOATX      = 'float64'
+_FLOATX      = 'float32'
 
 def floatx():
     """ name of the default float type """
@@ -118,6 +119,13 @@ def diag(x, k = 0):
     return np.diag(x, k)
 
 
+def _unary(function, x):
+    """ function(x); a Python int or float gives a Python float, an array keeps its dtype """
+    if type(x) is int or type(x) is float:
+        return float(function(float(x)))
+    return function(x)
+
+
 #-----------------------------------------------------------------------------#
 #                               ELEMENTWISE                                   #
 #-----------------------------------------------------------------------------#
@@ -135,19 +143,19 @@ def divide(x1, x2):
     return np.divide(x1, x2)
 
 def exp(x):
-    return np.exp(x)
+    return _unary(np.exp, x)
 
 def log(x):
-    return np.log(x)
+    return _unary(np.log, x)
 
 def sqrt(x):
-    return np.sqrt(x)
+    return _unary(np.sqrt, x)
 
 def square(x):
-    return np.square(x)
+    return _unary(np.square, x)
 
 def abs(x):
-    return np.abs(x)
+    return _unary(np.abs, x)
 
 def maximum(x1, x2):
     return np.maximum(x1, x2)
@@ -162,10 +170,10 @@ def where(condition, x1, x2):
     return np.where(condition, x1, x2)
 
 def tanh(x):
-    return np.tanh(x)
+    return _unary(np.tanh, x)
 
 def sign(x):
-    return np.sign(x)
+    return _unary(np.sign, x)
 
 def power(x1, x2):
     return np.power(x1, x2)
@@ -306,38 +314,62 @@ def index_update(x, indices, values):
 #                                  RANDOM                                     #
 #-----------------------------------------------------------------------------#
 
-# in this phase every draw is made from numpy's global generator
+# one generator owned by the backend. every draw below comes from it; numpy's global generator is never used
+
+_generator = np.random.default_rng()
+
+def seed(n = None):
+    """ seed the backend generator with an int >= 0, or from the operating system when n is None """
+    global _generator
+    if n is not None:
+        if isinstance(n, bool) or not isinstance(n, (int, np.integer)):
+            raise TypeError("seed must be an int or None, got {!r}".format(n))
+        if n < 0:
+            raise ValueError("seed must be >= 0, got {!r}".format(n))
+        n = int(n)
+    _generator = np.random.default_rng(n)
+
+def _plain(v):
+    """ a numpy scalar as a Python float, so that it does not upcast a float32 draw """
+    return float(v) if np.ndim(v) == 0 else v
 
 def normal(loc = 0.0, scale = 1.0, size = None, dtype = None):
-    return np.random.normal(loc = loc, scale = scale, size = size).astype(_float_dtype(dtype), copy = False)
+    loc, scale = _plain(loc), _plain(scale)
+    return loc + scale * _generator.standard_normal(size, dtype = _float_dtype(dtype))
 
 def uniform(low = 0.0, high = 1.0, size = None, dtype = None):
-    return np.random.uniform(low = low, high = high, size = size).astype(_float_dtype(dtype), copy = False)
+    low, high = _plain(low), _plain(high)
+    return low + (high - low) * _generator.random(size, dtype = _float_dtype(dtype))
 
 def dropout_mask(shape, keep_prob, dtype = None):
-    """ elements are 0 or 1 / keep_prob, each kept with probability keep_prob """
-    return (np.random.random(shape) < keep_prob).astype(_float_dtype(dtype)) / keep_prob
+    """ elements are 0 or 1 / keep_prob, each kept with probability keep_prob. no float64 array is made for float32 """
+    mask = _generator.random(shape, dtype = _float_dtype(dtype)) < keep_prob
+    mask = mask.astype(_float_dtype(dtype))
+    return np.divide(mask, keep_prob, out = mask)
 
 def permutation(n):
-    return np.random.permutation(n)
+    return _generator.permutation(n)
 
 def randint(low, high = None, size = None):
-    return np.random.randint(low, high, size)
+    return _generator.integers(low, high, size)
 
 class _RandomState(object):
-    """ draws from its own numpy generator when given a seed, from the global generator otherwise """
+    """ draws from its own legacy numpy generator when given a seed, from the backend generator otherwise """
 
     def __init__(self, seed):
-        self._generator = np.random if seed is None else np.random.RandomState(seed)
+        self._seeded = None if seed is None else np.random.RandomState(seed)
+
+    def _source(self):
+        return _generator if self._seeded is None else self._seeded
 
     def choice(self, n, size = None):
-        return self._generator.choice(n, size)
+        return self._source().choice(n, size)
 
     def permutation(self, n):
-        return self._generator.permutation(n)
+        return self._source().permutation(n)
 
 def random_state(seed = None):
-    """ an object with choice(n, size) and permutation(n); a given seed leaves the global generator alone """
+    """ an object with choice(n, size) and permutation(n); a given seed leaves the backend generator alone """
     return _RandomState(seed)
 
 
@@ -356,6 +388,47 @@ def isub(x, y):
 def imul(x, y):
     """ x * y, written into x. callers rebind the result """
     return np.multiply(x, y, out = x)
+
+def idiv(x, y):
+    """ x / y, written into x. callers rebind the result """
+    return np.divide(x, y, out = x)
+
+def iaddscaled(x, y, alpha, scratch):
+    """ x + alpha * y, written into x; alpha * y is formed in scratch (an array shaped like y). callers rebind the result """
+    np.multiply(y, alpha, out = scratch)
+    return np.add(x, scratch, out = x)
+
+def add_into(out, x, y):
+    """ x + y, written into out. callers rebind the result """
+    return np.add(x, y, out = out)
+
+def subtract_into(out, x, y):
+    """ x - y, written into out. callers rebind the result """
+    return np.subtract(x, y, out = out)
+
+def multiply_into(out, x, y):
+    """ x * y, written into out. callers rebind the result """
+    return np.multiply(x, y, out = out)
+
+def divide_into(out, x, y):
+    """ x / y, written into out. callers rebind the result """
+    return np.divide(x, y, out = out)
+
+def square_into(out, x):
+    """ x squared, written into out. callers rebind the result """
+    return np.square(x, out = out)
+
+def sqrt_into(out, x):
+    """ square root of x, written into out. callers rebind the result """
+    return np.sqrt(x, out = out)
+
+def abs_into(out, x):
+    """ absolute value of x, written into out. callers rebind the result """
+    return np.abs(x, out = out)
+
+def maximum_into(out, x, y):
+    """ elementwise maximum of x and y, written into out. callers rebind the result """
+    return np.maximum(x, y, out = out)
 
 
 #-----------------------------------------------------------------------------#

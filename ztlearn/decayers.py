@@ -12,9 +12,25 @@ class Decay(object):
         self.min_lr = min_lr
         self.max_lr = max_lr
 
+    def scale(self, epoch):
+        """ the factor applied to the base learning rate at the given epoch """
+        raise NotImplementedError
+
+    def value(self, epoch):
+        """ the learning rate at the given epoch; the base learning rate is not changed """
+        return float(min(max(self.lr * self.scale(epoch), self.min_lr), self.max_lr))
+
+    @property
+    def decompose(self):
+        return self.value(self.epoch)
+
     @property
     def clip_lr(self):
         return float(min(max(self.lr, self.min_lr), self.max_lr))
+
+    @property
+    def decay_name(self):
+        return self.__class__.__name__
 
 
 class InverseTimeDecay(Decay):
@@ -22,15 +38,8 @@ class InverseTimeDecay(Decay):
     def __init__(self, lr, decay, epoch, min_lr, max_lr, step_size):
         super(InverseTimeDecay, self).__init__(lr, decay, epoch, min_lr, max_lr)
 
-    @property
-    def decompose(self):
-        self.lr *= (1. / (1 + self.decay * self.epoch))
-
-        return super(InverseTimeDecay, self).clip_lr
-
-    @property
-    def decay_name(self):
-        return self.__class__.__name__
+    def scale(self, epoch):
+        return 1. / (1 + self.decay * epoch)
 
 
 class StepDecay(Decay):
@@ -40,15 +49,8 @@ class StepDecay(Decay):
         super(StepDecay, self).__init__(lr, decay, epoch, min_lr, max_lr)
         self.step_size = step_size
 
-    @property
-    def decompose(self):
-        self.lr *= float(self.decay) ** ((1 + self.epoch) // self.step_size)
-
-        return super(StepDecay, self).clip_lr
-
-    @property
-    def decay_name(self):
-        return self.__class__.__name__
+    def scale(self, epoch):
+        return float(self.decay) ** ((1 + epoch) // self.step_size)
 
 
 class ExponetialDecay(Decay):
@@ -56,15 +58,8 @@ class ExponetialDecay(Decay):
     def __init__(self, lr, decay, epoch, min_lr, max_lr, step_size):
         super(ExponetialDecay, self).__init__(lr, decay, epoch, min_lr, max_lr)
 
-    @property
-    def decompose(self):
-        self.lr *= float(self.decay) ** self.epoch
-
-        return super(ExponetialDecay, self).clip_lr
-
-    @property
-    def decay_name(self):
-        return self.__class__.__name__
+    def scale(self, epoch):
+        return float(self.decay) ** epoch
 
 
 class NaturalExponentialDecay(Decay):
@@ -72,15 +67,8 @@ class NaturalExponentialDecay(Decay):
     def __init__(self, lr, decay, epoch, min_lr, max_lr, step_size):
         super(NaturalExponentialDecay, self).__init__(lr, decay, epoch, min_lr, max_lr)
 
-    @property
-    def decompose(self):
-        self.lr *= math.exp(-self.decay * self.epoch)
-
-        return super(NaturalExponentialDecay, self).clip_lr
-
-    @property
-    def decay_name(self):
-        return self.__class__.__name__
+    def scale(self, epoch):
+        return math.exp(-self.decay * epoch)
 
 
 class DecayFunction:
@@ -116,3 +104,7 @@ class DecayFunction:
     @property
     def decompose(self):
         return self.decay_func.decompose
+
+    def value(self, epoch):
+        """ the learning rate at the given epoch, so one object serves every epoch """
+        return self.decay_func.value(epoch)

@@ -64,14 +64,16 @@ def test_shuffle_with_seed_matches_randomstate_and_leaves_global_stream():
     assert np.array_equal(np.random.get_state()[1], before)
 
 
-def test_minibatches_use_global_stream_once():
+def test_minibatches_draw_one_backend_permutation_and_leave_numpy_global_state_alone():
     data, labels = np.arange(8.).reshape(8, 1), np.arange(8)
-    np.random.seed(4)
-    batches = minibatches(data, labels, 3, True)
-    np.random.seed(4)
-    order = np.random.permutation(8)
+    state = np.random.get_state()[1].copy()
+    B.seed(4)
+    batches = list(minibatches(data, labels, 3, True))
+    B.seed(4)
+    order = B.permutation(8)
     assert [len(b[0]) for b in batches] == [3, 3, 2]
     assert np.array_equal(np.concatenate([b[1] for b in batches]), order)
+    assert np.array_equal(np.random.get_state()[1], state)
 
 
 def test_train_test_split_cut_off_accepts_numpy_integer():
@@ -81,8 +83,8 @@ def test_train_test_split_cut_off_accepts_numpy_integer():
 
 
 def test_gen_mult_sequences_shapes_and_seed_repeat():
-    np.random.seed(1); x, y, lookup = gen_mult_sequence_xtyt(4, 5, 6)
-    np.random.seed(1); x2, y2, _    = gen_mult_sequence_xtyt(4, 5, 6)
+    B.seed(1); x, y, lookup = gen_mult_sequence_xtyt(4, 5, 6)
+    B.seed(1); x2, y2, _    = gen_mult_sequence_xtyt(4, 5, 6)
     assert (x.shape, y.shape, lookup) == ((4, 5, 30), (4, 5, 30), 30)
     assert np.array_equal(x, x2) and np.array_equal(y, y2)
     assert np.all(y[:, -1, 1] == 1)
@@ -109,7 +111,7 @@ def test_pad_sequence_hand_values():
 
 def test_kmeans_seeded_does_not_touch_global_stream_and_separates_blobs():
     blobs = np.vstack([np.zeros((5, 2)), np.full((5, 2), 10.)])
-    np.random.seed(9)
+    B.seed(9)
     state = np.random.get_state()[1].copy()
     centroids = KMeans(2, random_state = 0).fit(blobs)
     assert np.array_equal(np.random.get_state()[1], state)

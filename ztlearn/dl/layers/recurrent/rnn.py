@@ -49,6 +49,15 @@ class RNN(Layer):
     def output_shape(self):
         return self.input_shape
 
+    def activation_object(self):
+        # the activation object, built on first use and again only when the name changes
+        name = self.activation or 'tanh'
+        if getattr(self, '_activation_name', None) != name:
+            self._activation_object = activate(name)
+            self._activation_name   = name
+
+        return self._activation_object
+
     def create_parameters(self):
         _, input_dim = self.input_shape
 
@@ -63,7 +72,7 @@ class RNN(Layer):
         self.inputs = inputs
         batch_size, time_steps, input_dim = inputs.shape
 
-        act = activate(self.activation or 'tanh')
+        act = self.activation_object()
 
         h_prev        = B.zeros((batch_size, self.h_units)) # zero initial state
         states        = [h_prev]
@@ -86,7 +95,7 @@ class RNN(Layer):
 
     def backward(self, grad):
         _, time_steps, _ = grad.shape
-        act              = activate(self.activation or 'tanh')
+        act              = self.activation_object()
         contributions    = [[] for _ in range(time_steps)] # gradient pieces for each input step, in order of arrival
 
         if self.trainable:

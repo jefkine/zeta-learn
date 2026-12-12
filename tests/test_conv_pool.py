@@ -17,6 +17,16 @@ from ztlearn.utils import get_pad
 from ztlearn.utils import im2col, col2im
 from ztlearn.utils import im2col_indices, col2im_indices
 from ztlearn.dl.layers import Conv2D, MaxPooling2D, AveragePool2D, Dropout
+from ztlearn import backend as B
+
+
+@pytest.fixture(autouse = True)
+def float64_floatx():
+    """ these tests compare values to float64 precision: run with floatx set to float64 and restore it """
+    previous = B.floatx()
+    B.set_floatx('float64')
+    yield
+    B.set_floatx(previous)
 
 
 def reorder_cols(cols, num, out_height, out_width):

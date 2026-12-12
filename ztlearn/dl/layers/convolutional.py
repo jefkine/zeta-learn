@@ -167,7 +167,7 @@ class ConvLoop2D(Conv):
                 dweights.append(dweight)
 
             self.weights.grad = B.stack(dweights)
-            self.bias.grad    = B.reshape(B.stack(dbias), self.bias.value.shape)
+            self.bias.grad    = B.copy(B.reshape(B.stack(dbias), self.bias.value.shape))
 
         # dinputs, accumulated on the padded input and cropped afterwards
         padded_shape = self.x_padded.shape
