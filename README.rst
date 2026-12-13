@@ -57,6 +57,14 @@ generator: call ``backend.seed(n)`` for repeatable runs; ``np.random.seed`` has 
   for p in model.parameters():
       print(p.name, p.value.shape)   # dense_1/weights (8, 64) ...
 
+Benchmarks
+----------
+
+``benchmarks/cnn_batch.py`` times one training batch of the digits CNN and ``benchmarks/rnn_batch.py`` times one
+training batch of an ``RNN``, ``GRU`` or ``LSTM`` model. Both take ``--backend``, ``--diff``, ``--floatx`` and
+``--json``. The thread count of the array libraries changes the timings; see ``docs/source/backend.rst``
+(``OMP_NUM_THREADS``).
+
 Automatic differentiation
 -------------------------
 

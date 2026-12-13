@@ -60,6 +60,26 @@ raises ``RuntimeError``.
 ``benchmarks/cnn_batch.py --backend torch`` times a training batch on this backend and writes
 ``backend`` in its JSON.
 
+Threads and speed
+-----------------
+
+Both array libraries run large matrix products and elementwise operations on several threads,
+and the number of threads changes the speed of a training batch. More threads are not always
+faster: on a 16-thread machine, 4 to 6 threads were faster and steadier than the default for
+the benchmarks below. Set the count before Python starts, with ``OMP_NUM_THREADS`` (and
+``OPENBLAS_NUM_THREADS`` for numpy's BLAS):
+
+.. code-block:: text
+
+    OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 python benchmarks/cnn_batch.py
+    OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4 python benchmarks/rnn_batch.py --layer lstm
+
+``benchmarks/cnn_batch.py`` times a training batch of the digits CNN. ``benchmarks/rnn_batch.py``
+times one training batch of ``RNN``, ``GRU`` or ``LSTM`` followed by ``Flatten`` and a
+``Dense(10)`` softmax layer (options ``--layer``, ``--truncate``, ``--steps``, ``--inputs``,
+``--units``, ``--batch-size``, ``--repeats``, ``--warmup``, ``--floatx``, ``--diff``,
+``--backend`` and ``--json``). Compare timings only when the thread count is the same.
+
 Function groups
 ---------------
 

@@ -74,71 +74,74 @@ class RNN(Layer):
 
         act = self.activation_object()
 
-        h_prev        = B.zeros((batch_size, self.h_units)) # zero initial state
-        states        = [h_prev]
-        state_inputs  = []
-        state_outputs = []
+        w_input_t = B.transpose(self.W_input.value)
+        w_recur_t = B.transpose(self.W_recur.value)
+
+        h_prev       = B.zeros((batch_size, self.h_units)) # zero initial state
+        states       = [h_prev]
+        state_inputs = []
 
         for t in range(time_steps):
-            state_input = inputs[:, t] @ B.transpose(self.W_input.value) + h_prev @ B.transpose(self.W_recur.value) + self.b_input.value
+            state_input = inputs[:, t] @ w_input_t + h_prev @ w_recur_t + self.b_input.value
             h_prev      = act.forward(state_input)
 
             state_inputs.append(state_input)
             states.append(h_prev)
-            state_outputs.append(h_prev @ B.transpose(self.W_output.value) + self.b_output.value)
 
-        self.state_inputs  = B.stack(state_inputs, axis = 1)
-        self.states        = B.stack(states, axis = 1) # states[:, t + 1] is h_t, states[:, 0] is the zero initial state
-        self.state_outputs = B.stack(state_outputs, axis = 1)
+        self.state_inputs = B.stack(state_inputs, axis = 1)
+        self.states       = B.stack(states, axis = 1) # states[:, t + 1] is h_t, states[:, 0] is the zero initial state
+
+        # out_t = h_t W_output^T + b_output does not depend on the recurrence either: one product for all steps
+        hidden             = B.reshape(self.states[:, 1:], (batch_size * time_steps, self.h_units))
+        self.state_outputs = B.reshape(hidden @ B.transpose(self.W_output.value) + self.b_output.value,
+                                       (batch_size, time_steps, input_dim))
 
         return self.state_outputs
 
     def backward(self, grad):
-        _, time_steps, _ = grad.shape
-        act              = self.activation_object()
-        contributions    = [[] for _ in range(time_steps)] # gradient pieces for each input step, in order of arrival
+        batch_size, time_steps, input_dim = grad.shape
+        act    = self.activation_object()
+        h_size = self.h_units
+        rows   = batch_size * time_steps
+
+        hidden      = self.states[:, 1:]        # h_t for every t
+        hidden_prev = self.states[:, :time_steps] # h_(t-1) for every t
+
+        # the gradient arriving at h_t from out_t, for every t
+        grad_flat = B.reshape(grad, (rows, input_dim))
+        dhidden   = B.reshape(grad_flat @ self.W_output.value, (batch_size, time_steps, h_size))
+
+        # step(n, g) applies the activation derivative at steps 0..n-1 to g. For sigmoid and tanh the derivative is
+        # computed once from the stored outputs and reused at every depth; other elementwise activations use the stored
+        # pre-activations (derivative at the inputs); a full-Jacobian activation (softmax) calls backward at every depth.
+        if act.is_elementwise:
+            slope = act.elementwise_derivative(self.state_inputs, hidden)
+            step  = lambda n, g: slope[:, :n] * g
+        else:
+            step  = lambda n, g: act.backward(self.state_inputs[:, :n], g)
+
+        # Truncated BPTT for all output steps at once. At depth k, row j of `dstate` is the gradient that the output at
+        # step j + k sends to the pre-activation of step j, so one product with W_recur moves every output step one step
+        # back: dstate_(k+1)[j] = f'(a_j) * (dstate_k[j + 1] W_recur). `total` collects, for every step j, the sum over the
+        # depths k = 0..bptt_truncate (the same sum the nested loop built one (output step, depth) pair at a time).
+        dstate = step(time_steps, dhidden)
+        total  = dstate
+        for depth in range(1, min(self.bptt_truncate, time_steps - 1) + 1):
+            n      = time_steps - depth
+            moved  = B.reshape(B.reshape(dstate[:, 1:], (batch_size * n, h_size)) @ self.W_recur.value, (batch_size, n, h_size))
+            dstate = step(n, moved)
+            total  = B.concatenate((total[:, :n] + dstate, total[:, n:]), axis = 1)
+
+        total_flat = B.reshape(total, (rows, h_size))
+        next_grad  = B.reshape(total_flat @ self.W_input.value, (batch_size, time_steps, input_dim))
 
         if self.trainable:
-            dW_input  = B.zeros_like(self.W_input.value)
-            dW_recur  = B.zeros_like(self.W_recur.value)
-            dW_output = B.zeros_like(self.W_output.value)
+            # weight gradients: one product over the stacked (batch * time) rows instead of a sum of per-step products
+            self.W_input.grad  = B.transpose(total_flat) @ B.reshape(self.inputs, (rows, input_dim))
+            self.W_recur.grad  = B.transpose(total_flat) @ B.reshape(hidden_prev, (rows, h_size))
+            self.W_output.grad = B.transpose(grad_flat) @ B.reshape(hidden, (rows, h_size))
 
-            db_input  = B.zeros_like(self.b_input.value)
-            db_output = B.zeros_like(self.b_output.value)
-
-        for t in range(time_steps - 1, -1, -1): # reversed
-            if self.trainable:
-                dW_output = dW_output + B.transpose(grad[:, t]) @ self.states[:, t + 1]
-                db_output = db_output + B.sum(grad[:, t], axis = 0)
-
-            dstate = act.backward(self.state_inputs[:, t], grad[:, t] @ self.W_output.value)
-
-            for tt in range(t, max(0, t - self.bptt_truncate) - 1, -1): # reversed
-                if self.trainable:
-                    dW_input = dW_input + B.transpose(dstate) @ self.inputs[:, tt]
-                    dW_recur = dW_recur + B.transpose(dstate) @ self.states[:, tt]
-                    db_input = db_input + B.sum(dstate, axis = 0)
-
-                contributions[tt].append(dstate @ self.W_input.value)
-
-                if tt == 0:
-                    break
-                dstate = act.backward(self.state_inputs[:, tt - 1], dstate @ self.W_recur.value)
-
-        step_grads = []
-        for pieces in contributions:
-            total = B.zeros_like(self.inputs[:, 0])
-            for piece in pieces:
-                total = total + piece
-            step_grads.append(total)
-        next_grad = B.stack(step_grads, axis = 1)
-
-        if self.trainable:
-            self.W_input.grad  = dW_input
-            self.W_output.grad = dW_output
-            self.W_recur.grad  = dW_recur
-
-            self.b_input.grad  = db_input
-            self.b_output.grad = db_output
+            self.b_input.grad  = B.sum(total_flat, axis = 0)
+            self.b_output.grad = B.sum(grad_flat, axis = 0)
 
         return next_grad
