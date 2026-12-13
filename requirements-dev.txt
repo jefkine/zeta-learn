@@ -1,0 +1,5 @@
+pytest>=8
+# Prover for formal acceptance criteria (docs/verified-delivery/formal-contracts.md)
+./scripts/lib/proofgen-pkg
+# Runner for criteria with test type `eval` (docs/verified-delivery/evals.md)
+./scripts/lib/evalkit-pkg

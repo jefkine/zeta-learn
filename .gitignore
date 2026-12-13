@@ -118,3 +118,16 @@ ENV/
 
 # mypy
 .mypy_cache/
+
+# verified-delivery
+*.pyc
+.pytest_cache/
+.venv/
+.env.*
+.claude/settings.local.json
+.proofgen/
+.venv-nagini/
+scripts/lib/proofgen-pkg/build/
+scripts/lib/evalkit-pkg/build/
+.work/*/evidence/
+.work/*/implementation-report.md
