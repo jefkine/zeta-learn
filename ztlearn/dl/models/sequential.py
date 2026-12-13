@@ -57,7 +57,7 @@ class Sequential(Trainer):
         for _, layer in enumerate(self.layers):
             layer_names.append(layer.layer_name)
             layer_output.append(custom_tuple(layer.output_shape))
-            layer_params.append("{:,}".format(sum(int(parameter.value.size) for parameter in layer.parameters())))
+            layer_params.append("{:,}".format(sum(int(B.size(parameter.value)) for parameter in layer.parameters())))
 
         max_name   = len(max(layer_names,  key = len))
         max_params = len(max(layer_params, key = len))

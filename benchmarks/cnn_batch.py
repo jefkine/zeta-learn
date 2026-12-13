@@ -73,10 +73,11 @@ def run_size(size, repeats, warmup, batch_size, floatx):
         times.append((time.perf_counter() - start) * 1000.0)
 
     for parameter in model.parameters():
-        if not np.all(np.isfinite(parameter.value)):
+        if not np.all(np.isfinite(B.to_numpy(parameter.value))):
             raise RuntimeError('non-finite {0} after training batches'.format(parameter.name))
 
-    return {'model'      : 'cnn_{0}x{0}'.format(size),
+    return {'backend'    : B.get_backend(),
+            'model'      : 'cnn_{0}x{0}'.format(size),
             'input_size' : size,
             'batch_size' : batch_size,
             'dtype'      : B.floatx(),
@@ -98,9 +99,12 @@ def main():
     parser.add_argument('--batch-size', type = positive_int(1), default = 128, help = 'batch size')
     parser.add_argument('--floatx', choices = ['float32', 'float64'], default = 'float32', help = 'float type (default: float32)')
     parser.add_argument('--diff', choices = ['manual', 'auto'], default = 'manual', help = 'differentiation mode (default: manual)')
+    parser.add_argument('--backend', choices = ['numpy', 'torch'], default = 'numpy', help = 'array backend (default: numpy)')
     parser.add_argument('--json', default = None, help = 'also write the results to this path')
     args = parser.parse_args()
 
+    # the backend is chosen before anything else, then the mode
+    B.set_backend(args.backend)
     # the mode is chosen before any model is built
     B.set_differentiation(args.diff)
 
@@ -113,7 +117,8 @@ def main():
 
     if args.json is not None:
         with open(args.json, 'w') as f:
-            json.dump({'numpy_version': np.__version__,
+            json.dump({'backend'      : args.backend,
+                       'numpy_version': np.__version__,
                        'cpu_count'    : os.cpu_count(),
                        'results'      : results}, f, indent = 2)
 

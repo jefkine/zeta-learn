@@ -4,6 +4,11 @@ import time
 import matplotlib
 import matplotlib.pyplot as plt
 
+from ztlearn import backend as B
+
+def _to_array(x):
+    return None if x is None else B.to_numpy(x)
+
 SMALL_FONT = 10
 LARGE_FONT = 14
 FIG_SIZE   = (8, 6)
@@ -248,6 +253,7 @@ def plot_opt_viz(dims,
 
 
 def plot_img_samples(train_data, train_target = None, fig_dims = (6, 6), dataset = 'digits', channels = 1):
+    train_data, train_target = _to_array(train_data), _to_array(train_target)
     fig = plt.figure(figsize = fig_dims)
     fig.subplots_adjust(left = 0, right = 1, bottom = 0, top = 1, hspace = 0.05, wspace = 0.05)
 
@@ -274,6 +280,7 @@ def plot_img_samples(train_data, train_target = None, fig_dims = (6, 6), dataset
 
 
 def plot_tiled_img_samples(train_data, train_target = None, fig_dims = (6, 6), dataset = 'digits', channels = 1):
+    train_data, train_target = _to_array(train_data), _to_array(train_target)
     fig = plt.figure(figsize = fig_dims)
     fig.subplots_adjust(left = 0, right = 1, bottom = 0, top = 1, hspace = 0.05, wspace = 0.05)
 
@@ -305,6 +312,7 @@ def plot_tiled_img_samples(train_data, train_target = None, fig_dims = (6, 6), d
 
 
 def plot_img_results(test_data, test_label, predictions, fig_dims = (6, 6), dataset = 'digits', channels = 1):
+    test_data, test_label, predictions = _to_array(test_data), _to_array(test_label), _to_array(predictions)
     fig = plt.figure(figsize = fig_dims)
     fig.subplots_adjust(left = 0, right = 1, bottom = 0, top = 1, hspace = 0.05, wspace = 0.05)
 
@@ -343,6 +351,7 @@ def plot_generated_img_samples(test_label,
                                            to_save    = False,
                                            iteration  = 0,
                                            model_name = ''):
+    test_label, predictions = _to_array(test_label), _to_array(predictions)
 
     fig = plt.figure(figsize = fig_dims)
     fig.subplots_adjust(left = 0, right = 1, bottom = 0, top = 1, hspace = 0.05, wspace = 0.05)
