@@ -93,13 +93,18 @@ class LSTM(Layer):
     def forward(self, inputs, training = False):
         self.inputs = inputs
         batch_size, time_steps, input_dim = inputs.shape
+        h_size = self.h_units
+        rows   = batch_size * time_steps
 
         gate, act = self.activation_objects()
 
+        # The four pre-activations read the same z_t, so the weights are used side by side, in the order
+        # [forget, input, output, cell]: W_all = [W_forget, W_input, W_output, W_cell] gives all four in one product.
+        w_all = B.concatenate((self.W_forget.value, self.W_input.value, self.W_output.value, self.W_cell.value), axis = 1)
+        b_all = B.concatenate((self.b_forget.value, self.b_input.value, self.b_output.value, self.b_cell.value), axis = 0)
+
         # per-step results, stacked along the time axis after the loop
-        forget_in, input_in, output_in, cell_tilde_in = [], [], [], []
-        forget, input_gate, output, cell_tilde        = [], [], [], []
-        z_steps, final                                = [], []
+        pre_acts, gates, cell_tilde, cell_act = [], [], [], []
 
         h_prev = B.zeros((batch_size, self.h_units)) # zero initial state
         c_prev = B.zeros((batch_size, self.h_units)) # zero initial cell
@@ -107,126 +112,104 @@ class LSTM(Layer):
         cells  = [c_prev]
 
         for t in range(time_steps):
-            z = B.concatenate((inputs[:, t], h_prev), axis = 1)
+            pre = B.concatenate((inputs[:, t], h_prev), axis = 1) @ w_all + b_all
+            g   = gate.forward(pre[:, :3 * h_size]) # [f_t, i_t, o_t] side by side: one call of the gate activation
+            f   = g[:, :h_size]
+            i   = g[:, h_size:2 * h_size]
+            o   = g[:, 2 * h_size:]
 
-            f_in = z @ self.W_forget.value + self.b_forget.value
-            i_in = z @ self.W_input.value + self.b_input.value
-            o_in = z @ self.W_output.value + self.b_output.value
-            c_in = z @ self.W_cell.value + self.b_cell.value
+            c_tilde = act.forward(pre[:, 3 * h_size:])
+            c_prev  = f * c_prev + i * c_tilde
+            c_act   = act.forward(c_prev)
+            h_prev  = o * c_act
 
-            f       = gate.forward(f_in)
-            i       = gate.forward(i_in)
-            o       = gate.forward(o_in)
-            c_tilde = act.forward(c_in)
-
-            c_prev = f * c_prev + i * c_tilde
-            h_prev = o * act.forward(c_prev)
-
-            z_steps.append(z)
-            forget_in.append(f_in)
-            input_in.append(i_in)
-            output_in.append(o_in)
-            cell_tilde_in.append(c_in)
-            forget.append(f)
-            input_gate.append(i)
-            output.append(o)
+            pre_acts.append(pre)
+            gates.append(g)
             cell_tilde.append(c_tilde)
+            cell_act.append(c_act)
             cells.append(c_prev)
             states.append(h_prev)
 
-            # logits
-            final.append(h_prev @ self.W_final.value + self.b_final.value)
+        self.pre_acts   = B.stack(pre_acts, axis = 1)   # (batch, time, 4 * h_units): pre-activations of f_t, i_t, o_t, c~_t
+        self.gates      = B.stack(gates, axis = 1)      # (batch, time, 3 * h_units): f_t, i_t, o_t
+        self.cell_tilde = B.stack(cell_tilde, axis = 1)
+        self.cell_act   = B.stack(cell_act, axis = 1)   # activation(c_t)
+        self.cell       = B.stack(cells, axis = 1)      # cell[:, t + 1] is c_t, cell[:, 0] is the zero initial cell
+        self.states     = B.stack(states, axis = 1)     # states[:, t + 1] is h_t, states[:, 0] is the zero initial state
 
-        self.z             = B.stack(z_steps, axis = 1)
-        self.forget_in     = B.stack(forget_in, axis = 1)
-        self.input_in      = B.stack(input_in, axis = 1)
-        self.output_in     = B.stack(output_in, axis = 1)
-        self.cell_tilde_in = B.stack(cell_tilde_in, axis = 1)
-        self.forget        = B.stack(forget, axis = 1)
-        self.input         = B.stack(input_gate, axis = 1)
-        self.output        = B.stack(output, axis = 1)
-        self.cell_tilde    = B.stack(cell_tilde, axis = 1)
-        self.cell          = B.stack(cells, axis = 1)  # cell[:, t + 1] is c_t, cell[:, 0] is the zero initial cell
-        self.states        = B.stack(states, axis = 1) # states[:, t + 1] is h_t, states[:, 0] is the zero initial state
-        self.final         = B.stack(final, axis = 1)
+        # logits: out_t = h_t W_final + b_final does not depend on the recurrence: one product for all steps
+        hidden     = B.reshape(self.states[:, 1:], (rows, h_size))
+        self.final = B.reshape(hidden @ self.W_final.value + self.b_final.value, (batch_size, time_steps, input_dim))
 
         return self.final
 
     def backward(self, grad):
-        _, time_steps, input_dim = grad.shape
+        batch_size, time_steps, input_dim = grad.shape
+        h_size = self.h_units
+        rows   = batch_size * time_steps
 
         gate, act = self.activation_objects()
 
-        if self.trainable:
-            dW_forget = B.zeros_like(self.W_forget.value)
-            dW_input  = B.zeros_like(self.W_input.value)
-            dW_output = B.zeros_like(self.W_output.value)
-            dW_cell   = B.zeros_like(self.W_cell.value)
-            dW_final  = B.zeros_like(self.W_final.value)
+        # the activation derivatives for all steps at once, from the outputs the forward pass stored
+        gate_slope = gate.elementwise_derivative(self.pre_acts[:, :, :3 * h_size], self.gates)
+        tilde_slope = act.elementwise_derivative(self.pre_acts[:, :, 3 * h_size:], self.cell_tilde)
+        act_slope   = act.elementwise_derivative(self.cell[:, 1:], self.cell_act)
 
-            db_forget = B.zeros_like(self.b_forget.value)
-            db_input  = B.zeros_like(self.b_input.value)
-            db_output = B.zeros_like(self.b_output.value)
-            db_cell   = B.zeros_like(self.b_cell.value)
-            db_final  = B.zeros_like(self.b_final.value)
+        forget = self.gates[:, :, :h_size]
+        input_ = self.gates[:, :, h_size:2 * h_size]
+        output = self.gates[:, :, 2 * h_size:]
 
-        dstates_next = B.zeros_like(self.states[:, 0])
-        dcell_next   = B.zeros_like(self.cell[:, 0])
-        next_grads   = [] # per-step input gradients, latest step first
+        # the gradient reaching h_t from out_t, for all steps at once
+        grad_flat = B.reshape(grad, (rows, input_dim))
+        dfinal    = B.reshape(grad_flat @ B.transpose(self.W_final.value), (batch_size, time_steps, h_size))
+
+        w_all   = B.concatenate((self.W_forget.value, self.W_input.value, self.W_output.value, self.W_cell.value), axis = 1)
+        w_h_t   = B.transpose(w_all[input_dim:]) # only the h part of the weights is needed inside the loop
+
+        dnext      = B.zeros_like(self.states[:, 0])
+        dcell_next = B.zeros_like(self.cell[:, 0])
+        dpre_steps = [] # per-step gradients of the four pre-activations, latest step first
 
         for t in range(time_steps - 1, -1, -1): # reversed
-            dstates = grad[:, t] @ B.transpose(self.W_final.value) + dstates_next
+            dstates = dfinal[:, t] + dnext
 
             # h_t = o * act(c_t)
-            doutput = act.forward(self.cell[:, t + 1]) * dstates
-            dcell   = act.backward(self.cell[:, t + 1], self.output[:, t] * dstates) + dcell_next
+            dcell = act_slope[:, t] * (output[:, t] * dstates) + dcell_next
 
             # c_t = f * c_(t-1) + i * c~
-            dcell_tilde = self.input[:, t] * dcell
-            dinput      = self.cell_tilde[:, t] * dcell
-            dforget     = self.cell[:, t] * dcell
-            dcell_next  = self.forget[:, t] * dcell
+            dcell_next = forget[:, t] * dcell
+            dtilde_in  = tilde_slope[:, t] * (input_[:, t] * dcell)
 
-            doutput_in     = gate.backward(self.output_in[:, t], doutput)
-            dinput_in      = gate.backward(self.input_in[:, t], dinput)
-            dforget_in     = gate.backward(self.forget_in[:, t], dforget)
-            dcell_tilde_in = act.backward(self.cell_tilde_in[:, t], dcell_tilde)
+            # gradients of the pre-activations of [f, i, o] side by side, then of c~
+            dgates_in = gate_slope[:, t] * B.concatenate((self.cell[:, t] * dcell, self.cell_tilde[:, t] * dcell,
+                                                          self.cell_act[:, t] * dstates), axis = 1)
+            dpre      = B.concatenate((dgates_in, dtilde_in), axis = 1)
+            dnext     = dpre @ w_h_t
 
-            dz = (dforget_in @ B.transpose(self.W_forget.value) + dinput_in @ B.transpose(self.W_input.value) +
-                  doutput_in @ B.transpose(self.W_output.value) + dcell_tilde_in @ B.transpose(self.W_cell.value))
+            dpre_steps.append(dpre)
 
-            next_grads.append(dz[:, :input_dim])
-            dstates_next = dz[:, input_dim:]
+        dpre_flat = B.reshape(B.stack(dpre_steps[::-1], axis = 1), (rows, 4 * h_size))
 
-            if self.trainable:
-                dW_final  = dW_final + B.transpose(self.states[:, t + 1]) @ grad[:, t]
-                db_final  = db_final + B.sum(grad[:, t], axis = 0)
-
-                dW_output = dW_output + B.transpose(self.z[:, t]) @ doutput_in
-                db_output = db_output + B.sum(doutput_in, axis = 0)
-
-                dW_cell   = dW_cell + B.transpose(self.z[:, t]) @ dcell_tilde_in
-                db_cell   = db_cell + B.sum(dcell_tilde_in, axis = 0)
-
-                dW_input  = dW_input + B.transpose(self.z[:, t]) @ dinput_in
-                db_input  = db_input + B.sum(dinput_in, axis = 0)
-
-                dW_forget = dW_forget + B.transpose(self.z[:, t]) @ dforget_in
-                db_forget = db_forget + B.sum(dforget_in, axis = 0)
-
-        next_grad = B.stack(next_grads[::-1], axis = 1)
+        # the x_t rows of the weights: input gradient for all steps at once
+        next_grad = B.reshape(dpre_flat @ B.transpose(w_all[:input_dim]), (batch_size, time_steps, input_dim))
 
         if self.trainable:
-            self.W_input.grad  = dW_input
-            self.W_forget.grad = dW_forget
-            self.W_output.grad = dW_output
-            self.W_cell.grad   = dW_cell
-            self.W_final.grad  = dW_final
+            # weight gradients: one product over the stacked (batch * time) rows instead of a sum of per-step products
+            z_flat = B.concatenate((B.reshape(self.inputs, (rows, input_dim)),
+                                    B.reshape(self.states[:, :time_steps], (rows, h_size))), axis = 1) # z_t
+            dw_all = B.transpose(z_flat) @ dpre_flat
+            db_all = B.sum(dpre_flat, axis = 0)
 
-            self.b_input.grad  = db_input
-            self.b_forget.grad = db_forget
-            self.b_output.grad = db_output
-            self.b_cell.grad   = db_cell
-            self.b_final.grad  = db_final
+            self.W_forget.grad = B.copy(dw_all[:, :h_size])
+            self.W_input.grad  = B.copy(dw_all[:, h_size:2 * h_size])
+            self.W_output.grad = B.copy(dw_all[:, 2 * h_size:3 * h_size])
+            self.W_cell.grad   = B.copy(dw_all[:, 3 * h_size:])
+            self.W_final.grad  = B.transpose(B.reshape(self.states[:, 1:], (rows, h_size))) @ grad_flat
+
+            self.b_forget.grad = B.copy(db_all[:h_size])
+            self.b_input.grad  = B.copy(db_all[h_size:2 * h_size])
+            self.b_output.grad = B.copy(db_all[2 * h_size:3 * h_size])
+            self.b_cell.grad   = B.copy(db_all[3 * h_size:])
+            self.b_final.grad  = B.sum(grad_flat, axis = 0)
 
         return next_grad

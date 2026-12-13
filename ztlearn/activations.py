@@ -219,6 +219,20 @@ class TanH:
 
         return 1 - B.square(self.activation(input_signal))
 
+    def derivative_from_output(self, output_signal):
+
+        """
+        TanH derivative computed from the already computed output t = tanh(x): 1 - t^2
+
+        Args:
+            output_signal (numpy.array): the output of the TanH activation
+
+        Returns:
+            numpy.array: the TanH derivative at the input that gave this output
+        """
+
+        return 1 - B.square(output_signal)
+
     @property
     def activation_name(self):
         return self.__class__.__name__
@@ -253,7 +267,26 @@ class Sigmoid:
             numpy.array: the output of the Sigmoid function applied to the input
         """
 
-        return B.exp(-B.logaddexp(0, -input_signal))
+        # with e = exp(-|x|): sigmoid(x) = 1 / (1 + e) for x >= 0 and e / (1 + e) for x < 0, so exp never overflows.
+        # -|x| is written as where(x >= 0, -x, x) so that its derivative at 0 is not lost (the derivative of abs there is 0)
+        non_negative = input_signal >= 0
+        e            = B.exp(B.where(non_negative, -input_signal, input_signal))
+
+        return B.where(non_negative, 1.0, e) / (1.0 + e)
+
+    def derivative_from_output(self, output_signal):
+
+        """
+        Sigmoid derivative computed from the already computed output s = sigmoid(x): s * (1 - s)
+
+        Args:
+            output_signal (numpy.array): the output of the Sigmoid activation
+
+        Returns:
+            numpy.array: the Sigmoid derivative at the input that gave this output
+        """
+
+        return B.multiply(output_signal, 1 - output_signal)
 
     def derivative(self, input_signal):
 
@@ -267,9 +300,7 @@ class Sigmoid:
             numpy.array: the output of the Sigmoid derivative applied to the input
         """
 
-        output_signal = self.activation(input_signal)
-
-        return B.multiply(output_signal, 1 - output_signal)
+        return self.derivative_from_output(self.activation(input_signal))
 
     @property
     def activation_name(self):
@@ -580,3 +611,28 @@ class ActivationFunction:
             return self.activation_func.backward(input_signal, grad)
 
         return grad * self.activation_func.derivative(input_signal)
+
+    @property
+    def is_elementwise(self):
+        # False for activations with a full Jacobian (softmax), which define backward themselves
+        return not hasattr(self.activation_func, 'backward')
+
+    def elementwise_derivative(self, input_signal, output_signal):
+        # the elementwise derivative at input_signal, whose output is output_signal: taken from the output when the
+        # activation can (sigmoid, tanh), from the input otherwise
+        if not self.is_elementwise:
+            raise NotImplementedError('{} is not elementwise'.format(self.name))
+
+        if hasattr(self.activation_func, 'derivative_from_output'):
+            return self.activation_func.derivative_from_output(output_signal)
+
+        return self.activation_func.derivative(input_signal)
+
+    def derivative_from_output(self, output_signal, grad = None):
+        # the derivative of an elementwise activation from its output; only Sigmoid and TanH define it
+        if not hasattr(self.activation_func, 'derivative_from_output'):
+            raise NotImplementedError('{} has no derivative_from_output'.format(self.name))
+
+        derivative = self.activation_func.derivative_from_output(output_signal)
+
+        return derivative if grad is None else grad * derivative
