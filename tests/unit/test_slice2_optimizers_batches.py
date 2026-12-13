@@ -61,9 +61,9 @@ def test_step_matches_textbook_rule_over_four_steps(name):
 
 @pytest.mark.parametrize('name', sorted(LR))
 def test_step_writes_into_the_existing_value_array(name):
-    p      = Parameter(np.ones((3, 2)), 'w')
+    p      = Parameter(B.asarray(np.ones((3, 2))), 'w')
     first  = p.value
-    p.grad = np.full((3, 2), 0.5)
+    p.grad = B.asarray(np.full((3, 2), 0.5))
     OptimizationFunction.resolve(name).step([p], 0)
     assert p.value is first
 
@@ -77,11 +77,11 @@ def test_step_does_not_write_the_gradient():
 
 def test_state_is_rebuilt_when_the_parameter_changes_shape():
     opt = Adam()
-    p   = Parameter(np.ones(3), 'w'); p.grad = np.ones(3)
+    p   = Parameter(B.asarray(np.ones(3)), 'w'); p.grad = B.asarray(np.ones(3))
     opt.step([p], 0)
-    p.value = np.ones(5); p.grad = np.ones(5)
+    p.value = B.asarray(np.ones(5)); p.grad = B.asarray(np.ones(5))
     opt.step([p], 0)
-    assert p.value.shape == (5,) and np.all(np.isfinite(p.value))
+    assert tuple(B.shape(p.value)) == (5,) and np.all(np.isfinite(B.to_numpy(p.value)))
 
 
 def test_decay_object_is_built_once_and_rebuilt_on_a_changed_setting(monkeypatch):
@@ -105,9 +105,9 @@ def test_decay_function_value_is_repeatable():
 
 
 def test_backend_abs_into_and_maximum_into():
-    out = np.empty(3)
-    assert B.abs_into(out, np.array([-1., 2., -3.])) is out and out.tolist() == [1., 2., 3.]
-    assert B.maximum_into(out, out, np.array([2., 1., 5.])) is out and out.tolist() == [2., 2., 5.]
+    out = B.empty((3,))
+    assert B.abs_into(out, B.asarray(np.array([-1., 2., -3.]))) is out and B.tolist(out) == [1., 2., 3.]
+    assert B.maximum_into(out, out, B.asarray(np.array([2., 1., 5.]))) is out and B.tolist(out) == [2., 2., 5.]
 
 
 def data(n):
@@ -122,11 +122,11 @@ def test_minibatches_is_a_lazy_generator_with_short_last_batch():
 
 
 def test_minibatches_shuffled_matches_one_backend_permutation():
-    x, y = data(9)
+    x, y = (B.asarray(a) for a in data(9))
     B.seed(5); perm = B.permutation(9)
     B.seed(5)
-    got = np.concatenate([b[1] for b in minibatches(x, y, 4, True)])
-    assert np.array_equal(got, perm)
+    got = np.concatenate([B.to_numpy(b[1]) for b in minibatches(x, y, 4, True)])
+    assert np.array_equal(got, B.to_numpy(perm))
 
 
 @pytest.mark.parametrize('bad', [0, -2, 1.5, '2', None, True])
@@ -160,7 +160,7 @@ def test_trainer_returns_python_floats_and_float32_outputs():
         assert type(loss) is float and type(acc) is float
         loss, acc = model.test_on_batch(x, y)
         assert type(loss) is float and type(acc) is float
-        assert model.predict(x).dtype == np.float32
+        assert B.dtype(model.predict(x)) == 'float32'
         assert np.array_equal(x, before) and x.dtype == np.float64
     finally:
         B.set_floatx('float64')

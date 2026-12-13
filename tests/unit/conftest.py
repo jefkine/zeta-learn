@@ -22,3 +22,21 @@ def _unit_tests_run_in_float64():
         yield
     finally:
         B.set_floatx(previous)
+
+
+@pytest.fixture
+def numpy_only():
+    """
+    for a test of something that exists only on the numpy backend (ztlearn's tape, TapeEngine, internals of
+    numpy_backend): select the numpy backend (float type float64) for the test, then restore the backend that was active
+    """
+    from ztlearn import backend as B
+    previous_backend = B.get_backend()
+    B.set_backend('numpy')
+    previous_floatx  = B.floatx()
+    B.set_floatx('float64')
+    try:
+        yield
+    finally:
+        B.set_floatx(previous_floatx)
+        B.set_backend(previous_backend)

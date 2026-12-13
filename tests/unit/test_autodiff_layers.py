@@ -20,11 +20,13 @@ def auto():
     B.set_differentiation(previous)
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_detach_is_the_same_array_for_plain_input():
     x = np.arange(6.).reshape(2, 3)
     assert B.detach(x) is x
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_detach_gives_the_plain_value_of_a_variable(auto):
     x = np.arange(6.).reshape(2, 3)
     d = B.detach(autodiff.Variable(x))
@@ -42,6 +44,7 @@ def test_base_layer_backward_names_class_and_mentions_auto():
     assert 'Mine' in str(info.value) and 'auto' in str(info.value)
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_batch_normalization_buffers_stay_plain_in_auto_mode(auto):
     layer = BatchNormalization()
     layer.build((3,))
@@ -53,6 +56,7 @@ def test_batch_normalization_buffers_stay_plain_in_auto_mode(auto):
     gc.collect()
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_dense_does_not_keep_a_variable_after_the_batch(auto):
     model = Sequential()
     model.add(Dense(2, input_shape = (3,)))
@@ -63,6 +67,7 @@ def test_dense_does_not_keep_a_variable_after_the_batch(auto):
 
 
 @pytest.mark.parametrize('shape', [(5, 3), (4, 3, 2, 2)])
+@pytest.mark.usefixtures('numpy_only')
 def test_batch_norm_layer_tape_gradients_match_its_hand_written_backward(shape):
     rng   = np.random.RandomState(1)
     x     = rng.randn(*shape)

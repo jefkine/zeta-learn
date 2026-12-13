@@ -45,7 +45,7 @@ def test_polynomial_features_degree_two_hand_values():
 
 
 def test_polynomial_features_keeps_float32():
-    assert polynomial_features(np.ones((2, 2), dtype = 'float32')).dtype == np.float32
+    assert B.dtype(polynomial_features(B.asarray(np.ones((2, 2), dtype = 'float32')))) == 'float32'
 
 
 def test_range_helpers():
@@ -85,12 +85,13 @@ def test_train_test_split_cut_off_accepts_numpy_integer():
 def test_gen_mult_sequences_shapes_and_seed_repeat():
     B.seed(1); x, y, lookup = gen_mult_sequence_xtyt(4, 5, 6)
     B.seed(1); x2, y2, _    = gen_mult_sequence_xtyt(4, 5, 6)
+    x, y, x2, y2 = (B.to_numpy(a) for a in (x, y, x2, y2))
     assert (x.shape, y.shape, lookup) == ((4, 5, 30), (4, 5, 30), 30)
     assert np.array_equal(x, x2) and np.array_equal(y, y2)
     assert np.all(y[:, -1, 1] == 1)
     assert np.array_equal(y[:, :-1], x[:, 1:])
     xp, ym, _ = gen_mult_sequence_xtym(3, 5, 6)
-    assert xp.shape == (3, 4, 30) and ym.shape == (3, 30) and ym.dtype == np.int64
+    assert B.shape(xp) == (3, 4, 30) and B.shape(ym) == (3, 30) and B.dtype(ym) == 'int64'
 
 
 def test_char_sequences_hand_values():

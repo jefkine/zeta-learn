@@ -17,7 +17,9 @@ import pytest
 
 import layer_adapter as adapter
 
-from gradcheck import numerical_gradient, assert_gradients_close
+from ztlearn import backend as B
+
+from gradcheck import numerical_gradient, numerical_parameter_gradient, assert_gradients_close, to_np
 
 from ztlearn.dl.layers import Activation, Dense, Dropout, Flatten, Reshape, UpSampling2D
 from ztlearn.dl.layers import MaxPooling2D, AveragePool2D, Conv2D, ConvLoop2D
@@ -103,7 +105,7 @@ def test_parameter_gradient(name, attribute):
         adapter.seed_library_random(DRAW_SEED)
         return float(np.sum(adapter.forward(layer, inputs) * upstream))
 
-    numeric = numerical_gradient(scalar, adapter.parameters(layer)[attribute].value)
+    numeric = numerical_parameter_gradient(scalar, adapter.parameters(layer)[attribute])
 
     adapter.seed_library_random(DRAW_SEED)
     analytic = adapter.parameter_gradients(layer, inputs, upstream)[attribute]
@@ -120,14 +122,14 @@ def test_backward_leaves_parameter_values_unchanged(name):
 
     layer    = adapter.build_layer(factory(), shape, seed = PARAM_SEED)
     upstream = make_upstream(layer, inputs, name)
-    before   = {attribute: parameter.value.copy() for attribute, parameter in adapter.parameters(layer).items()}
+    before   = {attribute: np.array(to_np(parameter.value)) for attribute, parameter in adapter.parameters(layer).items()}
 
     adapter.input_gradient(layer, inputs, upstream)
 
     for attribute, parameter in adapter.parameters(layer).items():
         assert parameter.grad is not None
-        assert parameter.grad.shape == parameter.value.shape
-        np.testing.assert_array_equal(parameter.value, before[attribute])
+        assert B.shape(parameter.grad) == B.shape(parameter.value)
+        np.testing.assert_array_equal(to_np(parameter.value), before[attribute])
 
 
 @pytest.mark.parametrize('name', PARAMETRIC_CASES)
@@ -150,7 +152,7 @@ def test_conv_loop_matches_conv2d(padding):
     fast = adapter.build_layer(Conv2D(filters = 3, kernel_size = (3, 3), padding = padding), (2, 6, 6), seed = PARAM_SEED)
     slow = adapter.build_layer(ConvLoop2D(filters = 3, kernel_size = (3, 3), padding = padding), (2, 6, 6), seed = PARAM_SEED)
     for name in ('weights', 'bias'):
-        getattr(slow, name).value[...] = getattr(fast, name).value.reshape(getattr(slow, name).value.shape)
+        getattr(slow, name).value = B.reshape(getattr(fast, name).value, B.shape(getattr(slow, name).value))
 
     out_fast = adapter.forward(fast, inputs)
     out_slow = adapter.forward(slow, inputs)
@@ -162,4 +164,4 @@ def test_conv_loop_matches_conv2d(padding):
 
     np.testing.assert_allclose(dx_slow, dx_fast, rtol = 0, atol = 1e-10)
     for name in ('weights', 'bias'):
-        np.testing.assert_allclose(getattr(slow, name).grad, getattr(fast, name).grad.reshape(getattr(slow, name).grad.shape), rtol = 0, atol = 1e-10)
+        np.testing.assert_allclose(to_np(getattr(slow, name).grad), to_np(getattr(fast, name).grad).reshape(B.shape(getattr(slow, name).grad)), rtol = 0, atol = 1e-10)

@@ -1,0 +1,12 @@
+# acceptance-lock task=REFAC-009
+# approved-by: jefkine <jefkine@gmail.com>
+# approved-at: 2026-12-13T06:31:26+00:00
+# git-sha: e52c32d
+00d04d992f15daf14b44f0d906b185dc9849c595b15f3b915fea49de46c3469b  docs/specifications/REFAC-009.md
+ee5590062a36ee7b6dffe673e85594c2234275eeb7139f384baf72df96ee4859  tests/acceptance/REFAC-009/b9common.py
+d64a14d1a91796c1d3992291c2ea623660581006c73a9642b137a65014bbf301  tests/acceptance/REFAC-009/b9plugin.py
+14e45d8dbf35accf12eb8f95c08382999ea0b6ed6e21d99a7d12a00c612af8fe  tests/acceptance/REFAC-009/collected-ids-e52c32d.txt
+1d93f63f5acdab8bd929603bc36813ce12da9da0c5db5515ed9d0e5163a0f2a3  tests/acceptance/REFAC-009/conftest.py
+dfae4a651e75797278da285430e3a842f0f481e8eafd60f78793c557966ad6e8  tests/acceptance/REFAC-009/test_fault_detection.py
+1f42ccc06c8020c6df0760267c5c4e478f30b2621c0586135d5969ac3a121fe1  tests/acceptance/REFAC-009/test_numpy_only.py
+15ad9f6b7874e7222531bb6da098f6256baaf3cd9fd99083a820e27e4e4df448  tests/acceptance/REFAC-009/test_suites.py

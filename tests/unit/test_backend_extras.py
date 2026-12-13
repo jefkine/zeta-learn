@@ -39,7 +39,7 @@ def test_float32_is_kept_by_extras():
     x = np.array([[1.0, 2.0]], dtype = np.float32)
     for out in (B.power(x, 2), B.reciprocal(x), B.logaddexp(0, x), B.std(x), B.linalg_norm(x),
                 B.expand_dims(x, 0), B.minimum(x, 1.5), B.index_update(x, (0, 0), 3.0), B.roll(x, 1, axis = 1)):
-        assert out.dtype == np.float32
+        assert B.dtype(out) == 'float32'
 
 
 def test_reductions_extras():
@@ -85,9 +85,9 @@ def test_linalg_extras():
 def test_conversion_extras():
     x = np.ones((2, 3), dtype = np.float32)
     assert B.ndim(x) == 2 and B.size(x) == 6
-    assert B.astype(x, 'int64').dtype == np.int64
+    assert B.dtype(B.astype(x, 'int64')) == 'int64'
     c = B.copy(x)
-    assert c is not x and np.array_equal(c, x)
+    assert c is not x and np.array_equal(B.to_numpy(c), B.to_numpy(x))
     assert B.tolist(np.array([1, 2])) == [1, 2]
     assert B.array_str(np.array([1.0, 2.5])) == '[1.0000 2.5000]'
 
@@ -168,7 +168,7 @@ def test_avg_pool_known_values():
     out, cache = B.avg_pool2d_forward(x, (2, 2), (2, 2), 'valid')
     assert out[0, 0].tolist() == [[2.5, 4.5], [10.5, 12.5]]
     dx = B.avg_pool2d_backward(np.full((1, 1, 2, 2), 4.0), cache)
-    assert np.all(dx == 1.0) and dx.shape == x.shape
+    assert np.all(B.to_numpy(dx) == 1.0) and B.shape(dx) == B.shape(x)
 
 
 def test_pool_same_padding_gives_input_shaped_gradient():

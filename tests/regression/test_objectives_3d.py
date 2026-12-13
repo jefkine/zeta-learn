@@ -9,12 +9,13 @@ import os
 import numpy as np
 import pytest
 
+from ztlearn import backend as B
 from ztlearn.objectives import ObjectiveFunction
 
 NAMES = ['huber', 'huber_loss', 'kld', 'kullback_leibler_divergence', 'mse', 'mean_squared_error', 'hld',
          'hellinger_distance', 'bce', 'binary_crossentropy', 'cce', 'categorical_crossentropy']
 
-OLD_MODULE = os.path.join(os.path.dirname(__file__), '..', '..', '.work', 'REFAC-006', 'scratch', 'objectives_aba47bc.py')
+OLD_MODULE = os.path.join(os.path.dirname(__file__), 'data', 'objectives_aba47bc.py')
 
 
 def finite_differences(fn, x, h = 1e-6):
@@ -36,8 +37,9 @@ def data_3d():
 
 def check_3d(obj):
     preds, targets = data_3d()
-    expected       = obj.backward(preds, targets, 'float64')
-    numeric        = finite_differences(lambda p: float(obj.forward(p, targets, 'float64')), preds)
+    targets_b      = B.asarray(targets, 'float64')
+    expected       = B.to_numpy(obj.backward(B.asarray(preds, 'float64'), targets_b, 'float64'))
+    numeric        = finite_differences(lambda p: float(obj.forward(B.asarray(p, 'float64'), targets_b, 'float64')), preds)
     assert np.allclose(numeric, expected, rtol = 0, atol = 1e-6), np.max(np.abs(numeric - expected))
 
 
@@ -46,7 +48,6 @@ def test_3d_forward_is_the_function_backward_differentiates(name):
     check_3d(ObjectiveFunction(name))
 
 
-@pytest.mark.skipif(not os.path.exists(OLD_MODULE), reason = 'the module of commit aba47bc is not in .work')
 def test_3d_categorical_cross_entropy_of_commit_aba47bc_was_wrong():
     spec = importlib.util.spec_from_file_location('objectives_aba47bc', OLD_MODULE)
     old  = importlib.util.module_from_spec(spec)
@@ -56,8 +57,8 @@ def test_3d_categorical_cross_entropy_of_commit_aba47bc_was_wrong():
 
 
 def test_2d_values_are_unchanged():
-    preds   = np.array([[0.2, 0.8], [0.6, 0.4]])
-    targets = np.array([[0., 1.], [1., 0.]])
+    preds   = B.asarray(np.array([[0.2, 0.8], [0.6, 0.4]]), 'float64')
+    targets = B.asarray(np.array([[0., 1.], [1., 0.]]), 'float64')
     # hand calculation: per sample sum over classes, then mean over the batch
     expected = {
         'mse'  : 0.5 * np.mean([0.04 + 0.04, 0.16 + 0.16]),

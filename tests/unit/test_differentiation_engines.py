@@ -38,6 +38,7 @@ def test_exports():
     assert differentiation.__all__ == ['get_engine', 'ManualEngine', 'TapeEngine']
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_get_engine_follows_the_mode():
     B.set_differentiation('manual')
     assert isinstance(get_engine(), ManualEngine)
@@ -47,6 +48,7 @@ def test_get_engine_follows_the_mode():
     assert isinstance(get_engine(), ManualEngine)
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_backend_supplied_engine(monkeypatch):
     import ztlearn.backend.numpy_backend as module
     marker = object()
@@ -64,17 +66,18 @@ def test_manual_engine_gradients_match_layer_backward():
     model  = make_model()
     twin   = make_model()
     B.seed(5)
-    loss, acc = ManualEngine().gradients(model, model.objective, x, y)
+    loss, acc = ManualEngine().gradients(model, model.objective, B.asarray(x), B.asarray(y))
     B.seed(5)
-    predictions = twin.forward(x, True)
-    twin.backward(twin.objective.backward(predictions, y))
+    predictions = twin.forward(B.asarray(x), True)
+    twin.backward(twin.objective.backward(predictions, B.asarray(y)))
 
     assert isinstance(loss, float) and isinstance(acc, float)
-    assert loss == float(B.mean(twin.objective.forward(predictions, y)))
+    assert loss == float(B.mean(twin.objective.forward(predictions, B.asarray(y))))
     for p, q in zip(model.parameters(), twin.parameters()):
-        assert np.array_equal(p.grad, q.grad)
+        assert np.array_equal(B.to_numpy(p.grad), B.to_numpy(q.grad))
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_tape_engine_agrees_with_manual_engine_and_cleans_up():
     x, y  = batch()
     model = make_model()
@@ -98,6 +101,7 @@ def test_tape_engine_agrees_with_manual_engine_and_cleans_up():
     assert not [o for o in gc.get_objects() if isinstance(o, autodiff.Variable)]
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_tape_engine_needs_auto_mode():
     x, y  = batch()
     model = make_model()
@@ -116,10 +120,11 @@ def test_manual_engine_runs_in_auto_mode():
     x, y  = batch()
     model = make_model()
     B.set_differentiation('auto')
-    ManualEngine().gradients(model, model.objective, x, y)
+    ManualEngine().gradients(model, model.objective, B.asarray(x), B.asarray(y))
     assert all(p.grad is not None for p in model.parameters())
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_trainer_uses_only_the_engine(monkeypatch):
     import ztlearn.backend.numpy_backend as module
 

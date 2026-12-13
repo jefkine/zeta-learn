@@ -2,6 +2,8 @@ import numpy as np
 from ztlearn import backend as B
 import pytest
 
+from gradcheck import tensor, to_np
+
 from ztlearn.dl.layers import RNN, GRU, LSTM, Activation
 from ztlearn.dl.models import Sequential
 
@@ -29,5 +31,5 @@ def test_none_matches_explicit_tanh_output(cls):
         layer = cls(3, activation = act, input_shape = (3, 4))
         layer.weight_initializer = 'he_uniform'
         layer.build(None)
-        outs.append(layer.forward(x))
+        outs.append(to_np(layer.forward(tensor(x))))
     assert np.allclose(outs[0], outs[1])

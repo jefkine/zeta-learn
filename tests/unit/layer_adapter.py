@@ -9,10 +9,16 @@ interface then changes this module and not each test.
 
 A layer's parameters are Parameter objects. The backward pass sets p.grad and leaves p.value
 alone, so a parameter gradient is read from p.grad.
+
+The tests hold their data in numpy arrays. forward, backward and input_gradient convert what they
+are given to arrays of the active backend and return numpy arrays; parameter_gradients returns
+numpy arrays. A test that calls a layer directly uses tensor and to_np (from gradcheck).
 """
 
 import numpy as np
 from ztlearn import backend as B
+
+from gradcheck import tensor, to_np
 
 # the parameters each layer class creates when it is built, by attribute name (the short name)
 PARAMETERS = {
@@ -40,8 +46,8 @@ def build_layer(layer, input_shape = None, initializer = 'he_uniform', seed = No
     Build a layer for the given per-sample input shape and return it.
 
     initializer : name of the weight initializer.
-    seed        : when given, every parameter value is overwritten in place with uniform values
-                  in [-0.5, 0.5) drawn from numpy.random.RandomState(seed), so that biases are
+    seed        : when given, every parameter value is replaced (assigned, not written into) with uniform
+                  values in [-0.5, 0.5) drawn from numpy.random.RandomState(seed), so that biases are
                   not all zero. When None the initializer output is kept as it is.
     """
 
@@ -53,7 +59,7 @@ def build_layer(layer, input_shape = None, initializer = 'he_uniform', seed = No
     if seed is not None:
         rng = np.random.RandomState(seed)
         for parameter in parameters(layer).values():
-            parameter.value[...] = rng.uniform(-0.5, 0.5, parameter.value.shape)
+            parameter.value = tensor(rng.uniform(-0.5, 0.5, B.shape(parameter.value)), B.dtype(parameter.value))
 
     return layer
 
@@ -69,13 +75,13 @@ def parameters(layer):
 
 
 def forward(layer, inputs, training = True):
-    """ run the forward pass and return the output """
-    return layer.forward(inputs, training)
+    """ run the forward pass on inputs (numpy or backend array) and return the output as a numpy array """
+    return to_np(layer.forward(tensor(inputs), training))
 
 
 def backward(layer, grad):
-    """ run the backward pass with an upstream gradient and return the gradient for the inputs """
-    return layer.backward(grad)
+    """ run the backward pass with an upstream gradient and return the gradient for the inputs as a numpy array """
+    return to_np(layer.backward(tensor(grad)))
 
 
 def input_gradient(layer, inputs, grad, training = True):
@@ -93,4 +99,4 @@ def parameter_gradients(layer, inputs, grad, training = True):
     forward(layer, inputs, training)
     backward(layer, grad)
 
-    return {name: np.array(parameter.grad) for name, parameter in parameters(layer).items()}
+    return {name: np.array(to_np(parameter.grad)) for name, parameter in parameters(layer).items()}
