@@ -19,8 +19,16 @@ fi
 
 UNIT_CMD="${UNIT_CMD:-$PYTHON -m pytest tests/unit -q}"
 INTEGRATION_CMD="${INTEGRATION_CMD:-$PYTHON -m pytest tests/integration -q}"
-# Regression = the bug-reproduction suite PLUS the previously passing unit and integration suites.
-REGRESSION_CMD="${REGRESSION_CMD:-$PYTHON -m pytest tests/regression tests/unit tests/integration -q}"
+# Regression = the bug-reproduction suite PLUS the previously passing unit and integration suites, on the
+# default configuration; then the unit and regression suites again in the three other configurations
+# (numpy with automatic differentiation, torch, torch with automatic differentiation). The runs are
+# chained with &&, so the first failing configuration fails the suite; its name is echoed before it.
+_RU="$PYTHON -m pytest tests/regression tests/unit -q"
+REGRESSION_CMD="${REGRESSION_CMD:-$PYTHON -m pytest tests/regression tests/unit tests/integration tests/test_conv_pool.py -q \
+  && echo '== numpy, auto' && ZTLEARN_DIFF=auto $_RU \
+  && echo '== torch, manual' && ZTLEARN_BACKEND=torch $_RU \
+  && echo '== torch, auto' && ZTLEARN_BACKEND=torch ZTLEARN_DIFF=auto $_RU}"
+unset _RU
 E2E_CMD="${E2E_CMD:-$PYTHON -m pytest tests/e2e -q}"
 : "${ACCEPTANCE_CMD:=$PYTHON -m pytest tests/acceptance/"{TASK}" -q}"
 ACCEPTANCE_ALL_CMD="${ACCEPTANCE_ALL_CMD:-$PYTHON -m pytest tests/acceptance -q}"
