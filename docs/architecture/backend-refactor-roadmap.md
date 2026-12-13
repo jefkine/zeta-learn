@@ -14,8 +14,8 @@ and completion report, and each ends with all tests passing so it can be merged 
 | REFAC-004 | 4. Float type, randomness and speed | float32 default, backend random generator, `isub` and scratch arrays, objects built once, `minibatches` generator | medium | Committed `ac4c41e`; conditional pass, human sign-off pending |
 | REFAC-005 | 5. Save and load | `save_weights`, `load_weights`, optimizer `state_dict` | medium | Committed `aba47bc`; conditional pass, human sign-off pending |
 | REFAC-006 | 6. Automatic differentiation | `ZTLEARN_DIFF` and `B.set_differentiation` (`manual` default, `auto`); `ztlearn/autodiff/` tape on the numpy backend; every forward pass traceable; suite runs once per mode | medium | Committed `23a88c2`; conditional pass, human sign-off pending |
-| REFAC-007 | 7. Differentiation engines | `ztlearn/differentiation/` with `ManualEngine`, `TapeEngine`, `get_engine`; the trainer calls the engine and no longer knows the mode; a backend may supply its own `auto` engine | medium | Spec drafted, waiting for Gate A |
-| REFAC-008 | 8. Second backend | `torch_backend.py` on CPU then GPU; `manual` with hand-written backward passes, `auto` with its own engine on `torch.autograd`; suite runs once per backend and mode | medium | Not started |
+| REFAC-007 | 7. Differentiation engines | `ztlearn/differentiation/` with `ManualEngine`, `TapeEngine`, `get_engine`; the trainer calls the engine and no longer knows the mode; a backend may supply its own `auto` engine | medium | Committed (`811297e`); pass |
+| REFAC-008 | 8. Second backend | `torch_backend.py` on CPU (GPU left for a later phase, human decision of 2026-12-13); `manual` with hand-written backward passes, `auto` with its own engine on `torch.autograd`; own conformance suite against the numpy backend | medium | Implemented; conditional pass, awaiting human acceptance |
 
 ## Decisions carried from the source spec
 

@@ -15,6 +15,7 @@ Dependencies
 ------------
  - numpy >= 1.15.0
  - matplotlib >= 2.0.0
+ - torch (optional, CPU only; ``pip install ztlearn[torch]``, then ``ZTLEARN_BACKEND=torch``)
 
 Features
 --------

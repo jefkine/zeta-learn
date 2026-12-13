@@ -69,6 +69,7 @@ def record(parameters = None):
                            that the code that reads it is traced; on leaving the block (also by an exception) it is
                            the plain array it was before.
     """
+    _require_tape_backend()
     if B.get_differentiation() != 'auto':
         raise RuntimeError("autodiff.record() needs the 'auto' differentiation mode; choose it with "
                            "ztlearn.backend.set_differentiation('auto') or ZTLEARN_DIFF=auto")
@@ -97,6 +98,12 @@ def record(parameters = None):
         rec.open    = False
         _state.open = None
 
+
+def _require_tape_backend():
+    """ the tape works on the backends that do not supply an engine of their own """
+    if B.get_auto_engine() is not None:
+        raise RuntimeError("the tape is not used with this backend: it supplies its own engine for the 'auto' "
+                           "differentiation mode")
 
 def _accumulate(grads, variable, grad):
     key        = id(variable)
@@ -175,6 +182,8 @@ def gradient(fn):
     Returns a function that, called with plain arrays, returns the gradient of ``fn`` with respect to each of them:
     one array for one argument, a tuple of arrays for several. ``fn`` must return a one-element result.
     """
+    _require_tape_backend()
+
     def gradient_function(*arrays):
         variables = [Variable(array) for array in arrays]
         with record() as rec:

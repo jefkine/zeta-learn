@@ -13,7 +13,9 @@ The differentiation mode is 'manual' (default) or 'auto'. It is chosen by the
 ``set_differentiation``. In 'manual' mode the attributes of this package are the
 backend module's own functions. In 'auto' mode they are the dispatching functions
 built by ``ztlearn.autodiff``, which record traced values and otherwise call the
-backend function.
+backend function, unless the backend supplies its own engine (a function
+``auto_engine`` in its module): then they are the backend module's own functions in
+both modes. ``get_auto_engine`` gives that function, or None.
 """
 
 import os
@@ -22,7 +24,7 @@ import importlib
 from . import reference
 
 # backend name -> module that implements it
-_BACKENDS = {'numpy': 'ztlearn.backend.numpy_backend'}
+_BACKENDS = {'numpy': 'ztlearn.backend.numpy_backend', 'torch': 'ztlearn.backend.torch_backend'}
 
 # differentiation modes
 _DIFF_MODES = ('manual', 'auto')
@@ -35,7 +37,10 @@ _dispatching   = {}  # name -> dispatching function of the active backend, fille
 def _load(name):
     if name not in _BACKENDS:
         raise ValueError("Unknown backend {!r}; available backends: {}".format(name, ', '.join(sorted(_BACKENDS))))
-    return importlib.import_module(_BACKENDS[name])
+    try:
+        return importlib.import_module(_BACKENDS[name])
+    except ImportError as error:
+        raise ImportError("The {!r} backend needs the package {!r}, which could not be imported ({})".format(name, name, error)) from error
 
 def set_backend(name):
     """ make the named backend the active one. call before any model is built """
@@ -48,6 +53,10 @@ def set_backend(name):
 def get_backend():
     """ name of the active backend """
     return _active_name
+
+def get_auto_engine():
+    """ the ``auto_engine`` function of the active backend, or None when the backend supplies no engine of its own """
+    return getattr(_active_module, 'auto_engine', None)
 
 def set_differentiation(mode):
     """ choose the differentiation mode: 'manual' or 'auto'. call before any model is built """
@@ -71,7 +80,7 @@ def _dispatching_function(name):
 
 def __getattr__(name):
     if _active_module is not None and not name.startswith('_') and name in _active_module.__all__:
-        if _diff_mode == 'auto':
+        if _diff_mode == 'auto' and not hasattr(_active_module, 'auto_engine'):
             return _dispatching_function(name)
         return getattr(_active_module, name)
     raise AttributeError("module {!r} has no attribute {!r}".format(__name__, name))

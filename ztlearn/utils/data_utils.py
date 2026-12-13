@@ -117,6 +117,7 @@ def minibatches(input_data, input_label, batch_size, shuffle):
 
 def normalize(input_data, axis = -1, order = 2):
     """ compute normalization (order) for a given input matrix, order and axis """
+    input_data = B.asarray(input_data)
     l2 = B.linalg_norm(input_data, order, axis, keepdims = True)
     l2 = B.where(l2 == 0, 1, l2)
 
@@ -124,14 +125,17 @@ def normalize(input_data, axis = -1, order = 2):
 
 def range_normalize(input_data, a = -1, b = 1, axis = None):
     """ compute the range normalization for a given input matrix, range [a,b] and axis """
+    input_data = B.asarray(input_data)
     return (((b - a) * ((input_data - B.min(input_data, axis = axis, keepdims = True)) / B.ptp(input_data, axis = axis))) + a)
 
 def min_max(input_data, axis = None):
     """ compute the min max standardization for a given input matrix and axis """
+    input_data = B.asarray(input_data)
     return (input_data - B.min(input_data, axis = axis, keepdims = True)) / B.ptp(input_data, axis = axis)
 
 def z_score(input_data, axis = None):
     """ compute the z score for a given input matrix and axis """
+    input_data = B.asarray(input_data)
     input_mean = B.mean(input_data, axis = axis, keepdims = True)
     input_std  = B.std(input_data, axis = axis, keepdims = True)
 

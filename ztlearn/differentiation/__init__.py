@@ -19,12 +19,12 @@ __all__ = ['get_engine', 'ManualEngine', 'TapeEngine']
 
 def get_engine():
     """ ManualEngine in 'manual' mode. in 'auto' mode the engine of the active backend when it supplies one
-        (a function ``auto_engine`` in the backend module), otherwise TapeEngine """
+        (its ``auto_engine`` function, reached with ``B.get_auto_engine``), otherwise TapeEngine """
 
     if B.get_differentiation() != 'auto':
         return ManualEngine()
 
-    supplied = getattr(B._active_module, 'auto_engine', None)
+    supplied = B.get_auto_engine()
     if supplied is not None:
         return supplied()
 

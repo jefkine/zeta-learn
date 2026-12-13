@@ -28,6 +28,38 @@ model is built. A name that is not part of the backend raises ``AttributeError``
 arrays, with no array wrapper class and no automatic differentiation. Its ``__all__`` lists
 every function below. The backend has no function that calls numpy by a name given by the caller.
 
+The torch backend
+-----------------
+
+``torch`` is an optional backend: ``pip install ztlearn[torch]`` (or any installation of
+PyTorch) adds it, and ``ztlearn`` itself needs only numpy. It runs on the CPU only. Select it
+before anything else is built, with the environment variable or in code:
+
+.. code-block:: python
+
+    # ZTLEARN_BACKEND=torch python digits_cnn.py
+    from ztlearn import backend as B
+    B.set_backend('torch')
+
+``ztlearn.backend.torch_backend`` offers the same function names as the numpy backend. Only
+files under ``ztlearn/backend/`` import ``torch``. Arrays are torch tensors: ``Sequential.predict``
+and the other array-returning calls return tensors, while loss and accuracy are Python floats.
+``B.to_numpy(x)`` converts a tensor (or a numpy array) to a numpy array; use it before calling
+numpy, scikit-learn or matplotlib on a model result. Numpy arrays given as input data are
+accepted. String arrays (for example the optimizer name in a weight file) stay numpy arrays.
+
+With ``ZTLEARN_DIFF=auto`` the gradients of a training batch come from ``torch.autograd``,
+through the backend's ``auto_engine`` (``TorchEngine``): the trainable parameters become leaf
+tensors, the forward pass and the loss run, ``torch.autograd.grad`` returns the gradients and
+the parameter values are restored. With ``manual`` (the default) the layers' own backward
+passes are used, as on numpy. ``predict``, ``test_on_batch`` and ``evaluate`` build no graph.
+Max pooling uses the same first-maximum routing of the gradient in both modes. The numpy
+reverse-mode tape (``ztlearn.autodiff.record`` and ``gradient``) is not used on this backend and
+raises ``RuntimeError``.
+
+``benchmarks/cnn_batch.py --backend torch`` times a training batch on this backend and writes
+``backend`` in its JSON.
+
 Function groups
 ---------------
 

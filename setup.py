@@ -40,6 +40,7 @@ setup(
     python_requires               = REQUIRES_PYTHON,
     url                           = URL,
     install_requires              = REQUIRED,
+    extras_require                = {'torch': ['torch']},
     include_package_data          = True,
     license                       = 'MIT',
     classifiers                   = [
