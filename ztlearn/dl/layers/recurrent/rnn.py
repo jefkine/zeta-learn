@@ -11,9 +11,15 @@ class RNN(Layer):
     **Recurrent Neural Network (Elman)**
 
     h_t = activation(x_t W_input^T + h_(t-1) W_recur^T + b_input),  out_t = h_t W_output^T + b_output.
-    The hidden state starts at zero and is carried between time steps. The backward pass is
+    The hidden state starts at zero and is carried between time steps. The hand-written backward pass is
     truncated backpropagation through time: the gradient of the output at step t flows back
     through at most ``bptt_truncate`` earlier steps.
+
+    ``bptt_truncate`` applies in ``manual`` differentiation mode only, because only ``backward`` uses it.
+    In ``auto`` mode no ``backward`` is called and the gradient comes from differentiating the forward
+    pass, which has no cut, so it is the full gradient and ``bptt_truncate`` has no effect. The two modes
+    give the same gradients (to rounding) when ``time_steps - 1 <= bptt_truncate`` and different ones
+    otherwise. To get the full gradient in ``manual`` mode, set ``bptt_truncate >= time_steps - 1``.
 
     References:
         [1] Finding Structure in Time, Jeffrey L. Elman
