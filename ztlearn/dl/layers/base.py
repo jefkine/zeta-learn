@@ -15,6 +15,11 @@ class Layer(ABC):
     ``backward`` only computes gradients (it sets ``grad`` on each parameter and returns the
     gradient for the layer input); the update of the values is done by an optimizer.
 
+    A layer can own other layers, its sublayers. A composite layer registers them with
+    ``build_sublayer`` from its ``create_parameters``; the sublayer is named
+    ``<layer.name>/<short_name>``, so its parameters are named ``<layer.name>/<short_name>/<parameter>``.
+    ``parameters()`` returns the layer's own parameters followed by those of its sublayers.
+
     The class level defaults let a subclass constructor leave out ``super().__init__()``.
     """
 
@@ -22,6 +27,9 @@ class Layer(ABC):
     _trainable   = True
     _parameters  = None
     _input_shape = None
+    _sublayers   = None  # a list per instance, created when the first sublayer is registered
+    _owner       = None  # the layer that registered this layer as a sublayer
+    _sublayer_initializer = None # initializer name handed down to the sublayers (set by Sequential.add)
 
     @property
     def name(self):
@@ -51,8 +59,10 @@ class Layer(ABC):
     @trainable.setter
     def trainable(self, is_trainable):
         self._trainable = is_trainable
-        for parameter in self.parameters():
+        for parameter in self._parameters or []:
             parameter.trainable = is_trainable
+        for sublayer in self.sublayers():
+            sublayer.trainable = is_trainable
 
     @property
     def layer_name(self):
@@ -93,14 +103,85 @@ class Layer(ABC):
         """ hook called by build after the input shape is stored; layers with parameters override it """
 
     def build(self, input_shape = None):
-        """ store the per-sample input shape and create the layer's parameters """
+        """
+        Store the per-sample input shape and create the layer's parameters. Sublayers of an
+        earlier build are forgotten first; when create_parameters fails nothing stays registered.
+        """
 
         self.input_shape = self.resolve_input_shape(input_shape)
         self._parameters = []
-        self.create_parameters()
+        self._forget_sublayers()
+        try:
+            self.create_parameters()
+        except Exception:
+            self._parameters = []
+            self._forget_sublayers()
+            raise
+
+    def _forget_sublayers(self):
+        for sublayer in self.sublayers():
+            sublayer._owner = None
+        self._sublayers = []
+
+    def sublayers(self):
+        """ the direct sublayers in registration order ([] for a leaf layer) """
+
+        return list(self._sublayers) if self._sublayers is not None else []
+
+    def iter_layers(self):
+        """ the layer itself, then every descendant: depth first, parents before children, siblings in registration order """
+
+        layers = [self]
+        for sublayer in self.sublayers():
+            layers.extend(sublayer.iter_layers())
+
+        return layers
+
+    def build_sublayer(self, short_name, layer, input_shape):
+        """
+        Name, build and register a sublayer. Call it from create_parameters. The sublayer is named
+        '<self.name>/<short_name>' (the name is read now), gets the model's initializer when it has a
+        weight_initializer, is built for input_shape, and is returned. The parent calls the sublayer's
+        forward (and backward) itself. A layer with an activation argument is refused: put it in a Stack.
+        """
+
+        activation_name = getattr(layer, 'layer_activation', None)
+        if activation_name is not None:
+            raise ValueError('layer {}: sublayer {!r} has the activation {!r}; build_sublayer does not add the Activation layer, '
+                             'wrap the layer in a Stack'.format(self.name, short_name, activation_name))
+
+        return self._register_sublayer(short_name, layer, input_shape)
+
+    def _register_sublayer(self, short_name, layer, input_shape):
+        if not isinstance(short_name, str) or short_name == '' or '/' in short_name or short_name.startswith('__'):
+            raise ValueError('layer {}: invalid sublayer name {!r}: it must be non-empty, without "/" and not start with "__"'.format(self.name, short_name))
+        if any(sublayer.name == '{}/{}'.format(self.name, short_name) for sublayer in self.sublayers()):
+            raise ValueError('layer {}: the sublayer name {!r} is already used by a sibling'.format(self.name, short_name))
+        if layer._owner is not None:
+            raise ValueError('layer {}: cannot register {!r} as {!r}: it is already a sublayer of {}'.format(
+                              self.name, type(layer).__name__, short_name, layer._owner.name))
+
+        layer.name = '{}/{}'.format(self.name, short_name)
+        layer._sublayer_initializer = self._sublayer_initializer
+        if self._sublayer_initializer is not None and hasattr(layer, 'weight_initializer'):
+            layer.weight_initializer = self._sublayer_initializer
+
+        layer.build(input_shape)
+        layer._owner = self
+        if self._sublayers is None:
+            self._sublayers = []
+        self._sublayers.append(layer)
+
+        return layer
 
     def parameters(self):
-        return list(self._parameters) if self._parameters is not None else []
+        """ the layer's own parameters in creation order, then those of each sublayer in registration order """
+
+        parameters = list(self._parameters) if self._parameters is not None else []
+        for sublayer in self.sublayers():
+            parameters.extend(sublayer.parameters())
+
+        return parameters
 
     def buffers(self):
         """ state that forward depends on besides the parameters: short name -> array or None. none by default """

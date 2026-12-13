@@ -8,6 +8,41 @@ Subpackages
 
     ztlearn.dl.layers.recurrent
 
+Composite layers
+----------------
+
+A layer can contain other layers, its *sublayers*. A composite layer registers them from its
+``create_parameters`` with ``build_sublayer(short_name, layer, input_shape)``, which names the
+sublayer ``<layer name>/<short name>``, hands it the model's initializer, builds it and returns it.
+The parameters of a sublayer are named ``<layer name>/<short name>/<parameter>``, and
+``parameters()`` of the composite returns its own parameters followed by those of its sublayers.
+``sublayers()`` gives the direct sublayers and ``iter_layers()`` the layer and all its descendants;
+``Sequential.all_layers()`` does the same for a model. Setting ``trainable`` on a composite sets it on
+every descendant. Saving and loading weights and the release of the autodiff engines cover nested layers.
+
+``Stack`` applies its layers in order and ``Residual`` returns its input plus the output of that chain
+(He et al., 2015, arXiv 1512.03385), so the chain must give back the input shape. Inside a container a
+layer with an ``activation`` argument is followed by its ``Activation`` layer, as in ``Sequential.add``::
+
+    model = Sequential()
+    model.add(Dense(8, input_shape = (6,)))
+    model.add(Residual(Dense(8, activation = 'relu'), Dense(8)))
+
+The block is named ``residual_1``; its children are ``residual_1/dense_1``, ``residual_1/activation_1``
+and ``residual_1/dense_2``, and its parameters are ``residual_1/dense_1/weights`` and so on. A custom
+composite, which combines its sublayers in its own ``forward``, is written the same way::
+
+    class Pair(Layer):
+        def create_parameters(self):
+            self.build_sublayer('first',  Dense(4), self.input_shape)
+            self.build_sublayer('second', Dense(4), (4,))
+
+        def forward(self, inputs, training = False):
+            return self.sublayers()[1].forward(self.sublayers()[0].forward(inputs, training), training)
+
+A layer given to ``build_sublayer`` must not have an ``activation`` argument; put it in a ``Stack``.
+Without a ``backward`` the composite trains in the ``auto`` differentiation mode only.
+
 Submodules
 ----------
 
@@ -15,6 +50,14 @@ ztlearn.dl.layers.base module
 -----------------------------
 
 .. automodule:: ztlearn.dl.layers.base
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
+ztlearn.dl.layers.containers module
+-----------------------------------
+
+.. automodule:: ztlearn.dl.layers.containers
     :members:
     :undoc-members:
     :show-inheritance:

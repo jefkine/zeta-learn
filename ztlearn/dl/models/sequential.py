@@ -35,6 +35,11 @@ class Sequential(Trainer):
     def parameters(self):
         return [parameter for layer in self.layers for parameter in layer.parameters()]
 
+    def all_layers(self):
+        """ every layer of the model, the sublayers included: the iter_layers of each top-level layer, in order """
+
+        return [nested for layer in self.layers for nested in layer.iter_layers()]
+
     @property
     def added_layers(self):
         return self.layers
@@ -102,6 +107,8 @@ class Sequential(Trainer):
         if hasattr(layer, 'weight_initializer'):
             layer.weight_initializer = self.init_method
 
+        layer._sublayer_initializer = self.init_method # reaches the sublayers of a composite layer
+
         # the first layer builds from its own input_shape, the others from the previous output
         layer.build(self.layers[-1].output_shape if self.layers else None)
         self.layers.append(layer)
@@ -152,7 +159,7 @@ class Sequential(Trainer):
         """ layer buffers that are set, keyed '<layer.name>/<buffer name>' """
 
         return {'{}/{}'.format(layer.name, short_name): array
-                for layer in self.layers for short_name, array in layer.buffers().items() if array is not None}
+                for layer in self.all_layers() for short_name, array in layer.buffers().items() if array is not None}
 
     def save_weights(self, path, optimizer = False):
         """
@@ -278,7 +285,7 @@ class Sequential(Trainer):
         parameters   = self.parameters()
         model_names  = [parameter.name for parameter in parameters]
         buffer_slots = {'{}/{}'.format(layer.name, short_name): (layer, short_name, array)
-                        for layer in self.layers for short_name, array in layer.buffers().items()}
+                        for layer in self.all_layers() for short_name, array in layer.buffers().items()}
 
         weights = {key: array for key, array in arrays.items() if key != self._FORMAT_KEY and not key.startswith(self._OPT_PREFIX)}
         for key, array in weights.items():
@@ -307,7 +314,7 @@ class Sequential(Trainer):
         for parameter in parameters:
             parameter.value = B.astype(weights[parameter.name], B.dtype(parameter.value))
 
-        for layer in self.layers:
+        for layer in self.all_layers():
             if not layer.buffers():
                 continue
 

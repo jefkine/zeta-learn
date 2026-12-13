@@ -10,6 +10,7 @@ from . import pooling
 from . import embedding
 from . import convolutional
 from . import normalization
+from . import containers
 
 # parameter
 from ztlearn.parameter import Parameter
@@ -45,3 +46,7 @@ from .normalization import LayerNormalization1D
 from .recurrent import RNN
 from .recurrent import GRU
 from .recurrent import LSTM
+
+# container layer(s)
+from .containers import Stack
+from .containers import Residual
