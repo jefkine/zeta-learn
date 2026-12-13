@@ -69,6 +69,19 @@ A layer that implements only ``build``, ``forward`` and ``parameters`` trains in
 In ``manual`` mode ``train_on_batch`` raises ``NotImplementedError`` from the base
 ``Layer.backward``, naming the class and mentioning ``auto``.
 
+``RNN`` and ``bptt_truncate``
+-----------------------------
+
+``RNN`` truncates backpropagation through time only in its hand-written ``backward``: in ``manual``
+mode the gradient of the output at step ``t`` flows back through at most ``bptt_truncate`` earlier
+steps. In ``auto`` mode no ``backward`` is called and the forward code has no cut, so the gradient is
+the full, untruncated one, on the numpy tape and on torch autograd alike; ``bptt_truncate`` has no
+effect there.
+
+The two modes agree to rounding when ``time_steps - 1 <= bptt_truncate`` and differ otherwise. To get
+the full gradient in ``manual`` mode, set ``bptt_truncate >= time_steps - 1``. ``GRU`` and ``LSTM``
+have no truncation, so this does not apply to them.
+
 The tape: ``ztlearn.autodiff``
 ------------------------------
 

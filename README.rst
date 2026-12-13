@@ -73,7 +73,8 @@ reverse-mode tape over the forward pass (``auto``). Choose with ``ZTLEARN_DIFF=a
 environment or ``backend.set_differentiation('auto')`` before building a model. In ``auto`` mode
 a custom layer needs only ``build``, ``forward`` and ``parameters``; in ``manual`` mode it
 raises ``NotImplementedError`` when trained. Each mode has an engine in ``ztlearn.differentiation``
-(``ManualEngine``, ``TapeEngine``) that the trainer calls through ``get_engine()``. See
+(``ManualEngine``, ``TapeEngine``) that the trainer calls through ``get_engine()``. ``RNN`` applies
+``bptt_truncate`` in ``manual`` mode only; ``auto`` mode gives the full gradient. See
 ``docs/source/differentiation.rst``.
 
 Saving and loading (version 2.0)
