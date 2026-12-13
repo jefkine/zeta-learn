@@ -33,11 +33,12 @@ class TapeEngine:
     def release(self, model):
         """ replace the Variables that the layers kept from the forward pass (backward caches) by their plain arrays """
 
-        for layer in model.layers:
-            for name, value in list(vars(layer).items()):
-                plain = self.plain_state(value)
-                if plain is not value:
-                    setattr(layer, name, plain)
+        for top_layer in model.layers:
+            for layer in top_layer.iter_layers(): # the sublayers keep traced values too
+                for name, value in list(vars(layer).items()):
+                    plain = self.plain_state(value)
+                    if plain is not value:
+                        setattr(layer, name, plain)
 
     @staticmethod
     def plain_state(value):

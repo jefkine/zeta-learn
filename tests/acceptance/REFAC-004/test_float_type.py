@@ -215,6 +215,8 @@ def layer_cases():
         'RNN'                  : (lambda: [L.RNN(3, input_shape = (4, 5))], seq, False),
         'GRU'                  : (lambda: [L.GRU(3, input_shape = (4, 5))], seq, False),
         'LSTM'                 : (lambda: [L.LSTM(3, input_shape = (4, 5))], seq, False),
+        'Stack'                : (lambda: [L.Stack(L.Dense(5, activation = 'relu'), L.Dense(3), input_shape = (4,))], vec, False),
+        'Residual'             : (lambda: [L.Residual(L.Dense(4, activation = 'relu'), L.Dense(4), input_shape = (4,))], vec, False),
     }
     return cases
 

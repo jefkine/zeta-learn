@@ -1,0 +1,22 @@
+# acceptance-lock task=FEAT-001
+# approved-by: jefkine <jefkine@gmail.com>
+# approved-at: 2026-12-13T13:13:49+00:00
+# git-sha: 1682a61
+816363fd4ec3e0963167f9b7402ee5352fc31b61a70a4fb097a79a42f2369fe2  docs/specifications/FEAT-001.md
+aa99f0c9f45526f81a1ebb165ada8b70aaffe76a06294d89976b55322ec6b5fc  tests/acceptance/FEAT-001/MANUAL.md
+88e0e3fcc57791139857ba55b5f42dbd5178b046bf81e836d0e4952641101d69  tests/acceptance/FEAT-001/backend_all_1682a61.json
+065e77bf0a39b99ebeca84e31c874008cfba4e6d54894bb292d2e84a1fe9516e  tests/acceptance/FEAT-001/conftest.py
+d5e617577567ea98534c02a1be76b71a90697b2d65e36c3e356893df5cce2866  tests/acceptance/FEAT-001/f1common.py
+090abb932509d159c18e2c84ab15ea70ee55b8c04a2076a503d7aa4ed34ff582  tests/acceptance/FEAT-001/gen_recorded.py
+1adab05c283ffc22fd56f4f0df72b5a814ed571057e2fd739b8cf82546207e26  tests/acceptance/FEAT-001/recorded_1682a61.json
+cbac411e3678713b8e1f62a77d38c484b69b4ee743d7e988f6d543ca25bd5457  tests/acceptance/FEAT-001/test_custom.py
+d2128f61286d3bfadc91616fd28dc73f305cac4cbfa4ce58a327372e9733e872  tests/acceptance/FEAT-001/test_errors.py
+3b287230008cc0be9c0f4d0eec215c9bb395847cf12322efb3ab5887c53fd644  tests/acceptance/FEAT-001/test_math.py
+bca886854d136bc4470a3ad8c917afd1836150799e6bafe7193bde5c063e7f08  tests/acceptance/FEAT-001/test_modes.py
+4817bfbacb2ce92ae6b7b5164c0936b044bbb226b89fed4047eedee470d083e4  tests/acceptance/FEAT-001/test_saveload.py
+927fb31eba1bd3310dd510a00ee5f98cc63689129a6c21d2f2631a114d0862af  tests/acceptance/FEAT-001/test_shorthand_init.py
+efa2cb010f27611575bf9ee97393846814e5cdcb05cdd7c3c86c8f2008a25fcf  tests/acceptance/FEAT-001/test_static_docs.py
+17365ffe36292be0e9494840ce7d9a23f56024ef402c136bb99c9759d9d381c1  tests/acceptance/FEAT-001/test_structure.py
+bf794b4b1fa02d420a244efd1d978b974b92a10c66a11f368030ae6a53b4b956  tests/acceptance/FEAT-001/test_suites.py
+e9c815a404887592202b53f7a964dbecdc1b7c8d5f3dbeb2df3a9ce2c8d85c4e  tests/acceptance/FEAT-001/test_trainable.py
+f892e432b261a0afab973781ef2a90b2be95f9abd5aee8004b51a30bcaa2e448  tests/acceptance/FEAT-001/test_unchanged.py

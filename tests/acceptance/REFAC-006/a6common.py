@@ -297,7 +297,7 @@ def layer_cases():
     configuration for. ConvToeplitzMat is not in this table: it has no hand-written backward (AC-28). """
     from ztlearn.dl.layers import (Dense, Dropout, Flatten, Reshape, Activation, UpSampling2D, Embedding, MaxPooling2D,
                                    AveragePool2D, Conv2D, ConvLoop2D, BatchNormalization, LayerNormalization1D,
-                                   RNN, GRU, LSTM)
+                                   RNN, GRU, LSTM, Stack, Residual)
     return {
         'Dense'                 : (lambda: Dense(3),                                                      (4,),      3, 1.0, False),
         'Activation'            : (lambda: Activation('tanh'),                                            (5,),      3, 1.0, False),
@@ -316,6 +316,8 @@ def layer_cases():
         'RNN'                   : (lambda: RNN(3, activation = 'tanh'),                                   (3, 4),    2, 0.5, False),
         'GRU'                   : (lambda: GRU(3, activation = 'tanh'),                                   (3, 4),    2, 0.5, False),
         'LSTM'                  : (lambda: LSTM(3, activation = 'tanh'),                                  (3, 4),    2, 0.5, False),
+        'Stack'                 : (lambda: Stack(Dense(5, activation = 'tanh'), Dense(3)),                (4,),      3, 1.0, False),
+        'Residual'              : (lambda: Residual(Dense(4, activation = 'tanh'), Dense(4)),             (4,),      3, 1.0, False),
     }
 
 
