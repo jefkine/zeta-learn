@@ -12,7 +12,7 @@ composition with a softmax gives (p - t) / N at the logits, which has its own te
 import numpy as np
 import pytest
 
-from gradcheck import numerical_gradient, assert_gradients_close
+from gradcheck import numerical_gradient, assert_gradients_close, tensor, to_np
 
 from ztlearn.activations import ActivationFunction
 from ztlearn.objectives import ObjectiveFunction
@@ -92,12 +92,12 @@ def test_derivative(name):
     objective               = ObjectiveFunction(KEYS[name])
 
     def mean_loss():
-        return float(objective.forward(predictions, targets))
+        return float(to_np(objective.forward(tensor(predictions), tensor(targets))))
 
     numeric  = numerical_gradient(mean_loss, predictions)
-    analytic = objective.backward(predictions, targets)
+    analytic = objective.backward(tensor(predictions), tensor(targets))
 
-    assert np.ndim(objective.forward(predictions, targets)) == 0
+    assert np.ndim(to_np(objective.forward(tensor(predictions), tensor(targets)))) == 0
     assert_gradients_close(analytic, numeric)
 
 
@@ -105,11 +105,11 @@ def test_categorical_crossentropy_through_softmax_gives_p_minus_t_over_n():
     rng                  = np.random.RandomState(SEED)
     logits               = rng.randn(BATCH, CLASS)
     targets              = one_hot_targets(rng)
-    probabilities        = ActivationFunction('softmax').forward(logits)
-    grad_probabilities   = ObjectiveFunction('categorical_crossentropy').backward(probabilities, targets)
-    grad_logits          = ActivationFunction('softmax').backward(logits, grad_probabilities)
+    probabilities        = ActivationFunction('softmax').forward(tensor(logits))
+    grad_probabilities   = ObjectiveFunction('categorical_crossentropy').backward(probabilities, tensor(targets))
+    grad_logits          = ActivationFunction('softmax').backward(tensor(logits), grad_probabilities)
 
-    np.testing.assert_allclose(grad_logits, (probabilities - targets) / BATCH, rtol = 1e-10, atol = 1e-12)
+    np.testing.assert_allclose(to_np(grad_logits), (to_np(probabilities) - targets) / BATCH, rtol = 1e-10, atol = 1e-12)
 
 
 def test_loss_values_of_the_defined_reductions():
@@ -120,10 +120,10 @@ def test_loss_values_of_the_defined_reductions():
     expected_cce = (-np.log(0.8) - np.log(0.6)) / 2
     expected_bce = ((-np.log(0.8) - np.log(0.8)) + (-np.log(0.6) - np.log(0.6))) / 2
 
-    assert ObjectiveFunction('cce').forward(p, t) == pytest.approx(expected_cce, abs = 1e-12)
-    assert ObjectiveFunction('bce').forward(p, t) == pytest.approx(expected_bce, abs = 1e-12)
+    assert float(to_np(ObjectiveFunction('cce').forward(tensor(p), tensor(t)))) == pytest.approx(expected_cce, abs = 1e-12)
+    assert float(to_np(ObjectiveFunction('bce').forward(tensor(p), tensor(t)))) == pytest.approx(expected_bce, abs = 1e-12)
 
     # sample 0: classes 0 -> max(0, 3 - 1 + 1) = 3 ; sample 1: class 1 -> max(0, 0 - 2 + 1) = 0
     scores = np.array([[3., 1.], [2., 0.]])
     target = np.array([[0., 1.], [1., 0.]])
-    assert ObjectiveFunction('hinge').forward(scores, target) == pytest.approx((3 + 0) / 2, abs = 1e-12)
+    assert float(to_np(ObjectiveFunction('hinge').forward(tensor(scores), tensor(target)))) == pytest.approx((3 + 0) / 2, abs = 1e-12)

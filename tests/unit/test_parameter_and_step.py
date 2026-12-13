@@ -53,7 +53,7 @@ def test_trainable_reaches_the_parameters_and_the_input_gradient_is_unchanged():
     layer = Dense(3, input_shape = (4,))
     layer.weight_initializer = 'he_uniform'
     layer.build()
-    x, g  = rng.randn(2, 4), rng.randn(2, 3)
+    x, g  = B.asarray(rng.randn(2, 4)), B.asarray(rng.randn(2, 3))
 
     layer.forward(x, True)
     trained = layer.backward(g)
@@ -61,7 +61,7 @@ def test_trainable_reaches_the_parameters_and_the_input_gradient_is_unchanged():
     layer.trainable = False
     assert all(p.trainable is False for p in layer.parameters())
     layer.forward(x, True)
-    np.testing.assert_array_equal(layer.backward(g), trained)
+    np.testing.assert_array_equal(B.to_numpy(layer.backward(g)), B.to_numpy(trained))
 
 
 def test_step_updates_only_trainable_parameters_with_a_gradient():
@@ -137,9 +137,9 @@ def test_train_on_batch_one_sgd_step_and_gradients_cleared():
     model = build_model()
     model.compile(loss = 'mse', optimizer = sgd(0.1))
     rng   = np.random.RandomState(1)
-    x, t  = rng.randn(5, 3), rng.randn(5, 2)
+    x, t  = B.asarray(rng.randn(5, 3)), B.asarray(rng.randn(5, 2))
 
-    before   = [p.value.copy() for p in model.parameters()]
+    before   = [B.copy(p.value) for p in model.parameters()]
     output   = model.forward(x, True)
     model.backward(model.objective.backward(output, t))
     expected = [b - 0.1 * p.grad for b, p in zip(before, model.parameters())]
@@ -149,7 +149,7 @@ def test_train_on_batch_one_sgd_step_and_gradients_cleared():
     model.train_on_batch(x, t)
 
     for p, e in zip(model.parameters(), expected):
-        np.testing.assert_allclose(p.value, e, rtol = 1e-12, atol = 1e-12)
+        np.testing.assert_allclose(B.to_numpy(p.value), B.to_numpy(e), rtol = 1e-12, atol = 1e-12)
         assert p.grad is None
 
 

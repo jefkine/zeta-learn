@@ -27,12 +27,13 @@ def live_variables():
 # index_add -------------------------------------------------------------------
 
 def test_index_add_accumulates_repeated_indices_and_leaves_input_alone():
-    x = np.zeros((4, 2))
-    y = B.index_add(x, np.array([1, 1, 3]), np.array([[1., 2.], [10., 20.], [5., 5.]]))
-    assert np.array_equal(y, np.array([[0, 0], [11, 22], [0, 0], [5, 5]], dtype = float))
-    assert np.array_equal(x, np.zeros((4, 2)))
+    x = B.asarray(np.zeros((4, 2)))
+    y = B.index_add(x, B.asarray(np.array([1, 1, 3])), B.asarray(np.array([[1., 2.], [10., 20.], [5., 5.]])))
+    assert np.array_equal(B.to_numpy(y), np.array([[0, 0], [11, 22], [0, 0], [5, 5]], dtype = float))
+    assert np.array_equal(B.to_numpy(x), np.zeros((4, 2)))
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_index_add_is_in_the_backend_namespace():
     from ztlearn.backend import numpy_backend
     assert 'index_add' in numpy_backend.__all__
@@ -40,6 +41,7 @@ def test_index_add_is_in_the_backend_namespace():
 
 # mode selection --------------------------------------------------------------
 
+@pytest.mark.usefixtures('numpy_only')
 def test_manual_mode_functions_are_unwrapped():
     from ztlearn.backend import numpy_backend
     before = B.get_differentiation()
@@ -51,6 +53,7 @@ def test_manual_mode_functions_are_unwrapped():
         B.set_differentiation(before)
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_auto_mode_functions_pass_plain_arguments_through():
     from ztlearn.backend import numpy_backend
     before = B.get_differentiation()
@@ -64,12 +67,14 @@ def test_auto_mode_functions_pass_plain_arguments_through():
 
 # tape mechanics --------------------------------------------------------------
 
+@pytest.mark.usefixtures('numpy_only')
 def test_gradient_of_a_hand_computed_function(auto):
     a = np.array([1.0, 2.0, 3.0])
     g = auto.gradient(lambda x: B.sum(x * x * 3.0))(a)
     assert np.array_equal(g, np.array([6.0, 12.0, 18.0]))
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_nothing_survives_a_backward(auto):
     base = live_variables()
     x    = autodiff.Variable(np.ones(3))
@@ -80,6 +85,7 @@ def test_nothing_survives_a_backward(auto):
     assert live_variables() == base + 1  # only x
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_nothing_survives_a_raising_block(auto):
     base = live_variables()
     p    = Parameter(np.ones(3), 'p')
@@ -93,6 +99,7 @@ def test_nothing_survives_a_raising_block(auto):
     assert isinstance(p.value, np.ndarray)
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_parameter_listed_twice_is_restored_to_the_plain_array(auto):
     p      = Parameter(np.ones(3), 'p')
     before = p.value
@@ -103,6 +110,7 @@ def test_parameter_listed_twice_is_restored_to_the_plain_array(auto):
     assert np.array_equal(p.grad, np.ones(3))
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_backward_inside_the_block_is_rejected(auto):
     x = autodiff.Variable(np.ones(3))
     with autodiff.record():
@@ -111,6 +119,7 @@ def test_backward_inside_the_block_is_rejected(auto):
             autodiff.backward(y, [x])
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_gradients_do_not_alias_each_other(auto):
     x = autodiff.Variable(np.ones(3))
     z = autodiff.Variable(np.ones(3))
@@ -123,6 +132,7 @@ def test_gradients_do_not_alias_each_other(auto):
 
 # rules -----------------------------------------------------------------------
 
+@pytest.mark.usefixtures('numpy_only')
 def test_float32_gradients_stay_float32_through_maximum_where_and_clip(auto):
     x = autodiff.Variable(np.array([[-1.0, 0.5], [2.0, -0.3]], dtype = 'float32'))
     with autodiff.record():
@@ -132,6 +142,7 @@ def test_float32_gradients_stay_float32_through_maximum_where_and_clip(auto):
     assert np.array_equal(x.grad, np.array([[0, 1], [1, 1]], dtype = 'float32'))
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_index_add_rule(auto):
     x = np.arange(6.).reshape(3, 2)
     v = np.array([[1., 2.], [3., 4.]])
@@ -142,12 +153,14 @@ def test_index_add_rule(auto):
     assert np.array_equal(gv, np.stack([r[0], r[0]]))
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_variable_as_clip_bound_raises(auto):
     x = autodiff.Variable(np.ones(3))
     with pytest.raises(NotImplementedError):
         B.clip(x, autodiff.Variable(np.zeros(3)), None)
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_astype_to_integer_and_pad_reflect_raise(auto):
     x = autodiff.Variable(np.ones((3, 3)))
     with pytest.raises(NotImplementedError):
@@ -156,6 +169,7 @@ def test_astype_to_integer_and_pad_reflect_raise(auto):
         B.pad(x, ((1, 1), (1, 1)), mode = 'reflect')
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_pad_forms_of_pad_width(auto):
     x = np.arange(6.).reshape(2, 3)
     for width, shape in ((1, (4, 5)), ((1, 2), (5, 6)), (((1, 2),), (5, 6)), (((0, 1), (2, 0)), (3, 5))):
@@ -164,11 +178,13 @@ def test_pad_forms_of_pad_width(auto):
         assert np.array_equal(g, np.ones((2, 3)))
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_max_splits_the_gradient_over_ties(auto):
     g = autodiff.gradient(lambda a: B.sum(B.max(a, axis = 1)))(np.array([[1., 1., 0.]]))
     assert np.array_equal(g, np.array([[0.5, 0.5, 0.0]]))
 
 
+@pytest.mark.usefixtures('numpy_only')
 def test_matmul_with_vectors_and_batches(auto):
     r = np.random.RandomState(1)
     for shapes in (((3,), (3,)), ((3,), (3, 2)), ((2, 3), (3,)), ((4, 2, 3), (3, 5)), ((2, 3), (4, 3, 5))):

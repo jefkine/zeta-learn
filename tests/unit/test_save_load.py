@@ -28,7 +28,7 @@ def test_arrays_round_trip(tmp_path):
     B.save_arrays(path, arrays)
     loaded = B.load_arrays(path)
     assert sorted(loaded) == sorted(arrays)
-    assert loaded['x/y'].dtype == np.float32 and np.array_equal(loaded['x/y'], arrays['x/y'])
+    assert B.dtype(loaded['x/y']) == 'float32' and np.array_equal(B.to_numpy(loaded['x/y']), arrays['x/y'])
     assert str(loaded['s']) == 'Adam'
 
 
@@ -80,10 +80,10 @@ def test_optimizer_state_dict_round_trip():
     other = Adam(lr = 0.1)
     other.load_state_dict(state)
     assert other.state_dict()['parameters']['p/w']['t'] == 2
-    q = Parameter(np.array(p.value), 'p/w')
+    q = Parameter(B.copy(p.value), 'p/w')
     p.grad = q.grad = B.ones((2, 2))
     opt.step([p]); other.step([q])
-    assert np.array_equal(p.value, q.value)
+    assert np.array_equal(B.to_numpy(p.value), B.to_numpy(q.value))
 
 
 def test_load_state_dict_rejects_bad_input():
@@ -106,8 +106,8 @@ def test_save_load_round_trip_and_path(tmp_path):
     other.layers[0].weights.value = other.layers[0].weights.value * 0 + 5
     other.load_weights(written)
     for a, b in zip(model.parameters(), other.parameters()):
-        assert np.array_equal(a.value, b.value) and not np.shares_memory(a.value, b.value)
-    assert np.array_equal(model.layers[1].running_mean, other.layers[1].running_mean)
+        assert np.array_equal(B.to_numpy(a.value), B.to_numpy(b.value)) and not np.shares_memory(B.to_numpy(a.value), B.to_numpy(b.value))
+    assert np.array_equal(B.to_numpy(model.layers[1].running_mean), B.to_numpy(other.layers[1].running_mean))
 
 
 def test_load_mismatch_changes_nothing(tmp_path):
@@ -116,10 +116,10 @@ def test_load_mismatch_changes_nothing(tmp_path):
     other.add(Dense(5, input_shape = (3,)))
     other.add(BatchNormalization())
     other.add(Dense(2))
-    before = [np.array(p.value) for p in other.parameters()]
+    before = [B.to_numpy(B.copy(p.value)) for p in other.parameters()]
     with pytest.raises(ValueError):
         other.load_weights(path)
-    assert all(np.array_equal(a, p.value) for a, p in zip(before, other.parameters()))
+    assert all(np.array_equal(a, B.to_numpy(p.value)) for a, p in zip(before, other.parameters()))
 
 
 def test_optimizer_flag_needs_compiled_model(tmp_path):

@@ -3,10 +3,24 @@
 """
 Finite-difference gradient checking helpers for the unit tests.
 
-Only numpy and the standard library are imported, and nothing runs at import time.
+The finite differences are computed by the test in float64 numpy arrays. The conversions
+between those arrays and the arrays of the active backend (tensor, to_np) live here, so that
+the same test runs on every backend. Nothing runs at import time.
 """
 
 import numpy as np
+
+from ztlearn import backend as B
+
+
+def tensor(x, dtype = None):
+    """ x as an array of the active backend (a numpy array of the test becomes a backend array) """
+    return B.asarray(x, dtype)
+
+
+def to_np(x):
+    """ x as a numpy array, whatever backend array it is """
+    return B.to_numpy(x)
 
 
 def numerical_gradient(func, x, eps = 1e-6):
@@ -43,6 +57,28 @@ def numerical_gradient(func, x, eps = 1e-6):
     return grad
 
 
+def numerical_parameter_gradient(func, parameter, eps = 1e-6):
+    """
+    Central-difference gradient of the scalar-valued func() with respect to parameter.value.
+
+    The differences are taken on a float64 numpy copy of the value. While func runs, parameter.value
+    is assigned a backend array made from that copy; on return parameter.value is the object it was
+    on entry. Returns a float64 numpy array with the shape of the value.
+    """
+
+    original = parameter.value
+    work     = np.array(to_np(original), dtype = np.float64)
+
+    def scalar():
+        parameter.value = tensor(work.copy(), B.dtype(original))
+        return func()
+
+    try:
+        return numerical_gradient(scalar, work, eps)
+    finally:
+        parameter.value = original
+
+
 def assert_gradients_close(analytic, numeric, atol = 1e-5):
     """
     Raise AssertionError unless analytic and numeric have the same shape and
@@ -50,8 +86,8 @@ def assert_gradients_close(analytic, numeric, atol = 1e-5):
     AssertionError. The message includes the maximum absolute difference.
     """
 
-    analytic = np.asarray(analytic)
-    numeric  = np.asarray(numeric)
+    analytic = np.asarray(to_np(analytic))
+    numeric  = np.asarray(to_np(numeric))
 
     if analytic.shape != numeric.shape:
         raise AssertionError('shape mismatch: analytic {} vs numeric {}'.format(analytic.shape, numeric.shape))

@@ -9,6 +9,8 @@ import numpy as np
 
 import layer_adapter as adapter
 
+from ztlearn import backend as B
+
 from ztlearn.parameter import Parameter
 from ztlearn.optimizers import OptimizationFunction, SGDMomentum, NesterovAcceleratedGradient, register_opt
 from ztlearn.dl.layers import Dense, Dropout, Conv2D, UpSampling2D, BatchNormalization
@@ -53,7 +55,7 @@ def test_bug_batchnorm_per_pixel_parameters():
     channels, height, width = 2, 3, 3
     layer = adapter.build_layer(BatchNormalization(), (channels, height, width))
 
-    assert sum(p.value.size for p in layer.parameters()) == 2 * channels
+    assert sum(B.size(p.value) for p in layer.parameters()) == 2 * channels
 
 
 def test_bug_backward_uses_updated_weights():
@@ -63,12 +65,12 @@ def test_bug_backward_uses_updated_weights():
     grad  = rng.randn(2, 3)
 
     adapter.forward(layer, rng.randn(2, 4))
-    weights_before = layer.weights.value.copy()
+    weights_before = B.to_numpy(B.copy(layer.weights.value))
 
     returned = adapter.backward(layer, grad)
 
     np.testing.assert_allclose(returned, grad @ weights_before.T, rtol = 1e-12, atol = 1e-12)
-    np.testing.assert_array_equal(layer.weights.value, weights_before)
+    np.testing.assert_array_equal(B.to_numpy(layer.weights.value), weights_before)
 
 
 def test_bug_dropout_inference_scaling():
@@ -99,6 +101,6 @@ def test_bug_initializer_discards_seed():
     for _ in range(2):
         adapter.seed_library_random(1234)
         layer = adapter.build_layer(Dense(3), (4,), initializer = 'he_uniform')
-        weights.append(layer.weights.value.copy())
+        weights.append(B.to_numpy(B.copy(layer.weights.value)))
 
     np.testing.assert_array_equal(weights[0], weights[1])

@@ -23,6 +23,8 @@ with g = 0.5 first (element 0) and of the weight with g = -1.0 (element 1).
 import numpy as np
 import pytest
 
+from gradcheck import tensor, to_np
+
 from ztlearn.parameter import Parameter
 from ztlearn.optimizers import OptimizationFunction, register_opt
 
@@ -136,12 +138,12 @@ def test_every_optimizer_has_a_case():
 def test_three_steps(name):
     settings, expected = CASES[name]
     optimizer          = OptimizationFunction.resolve(register_opt(optimizer_name = name, decay_lr = False, **settings))
-    parameter          = Parameter(np.array(WEIGHTS), 'w')
+    parameter          = Parameter(tensor(np.array(WEIGHTS)), 'w')
 
     for step in (1, 2, 3):
         gradient       = np.array(GRADIENTS[step - 1])
-        parameter.grad = gradient / 2 if name in HALVED else gradient
+        parameter.grad = tensor(gradient / 2 if name in HALVED else gradient)
         optimizer.step([parameter], 0)
 
-        np.testing.assert_allclose(parameter.value, expected[step - 1], rtol = 1e-9, atol = 0,
+        np.testing.assert_allclose(to_np(parameter.value), expected[step - 1], rtol = 1e-9, atol = 0,
                                    err_msg = '{} after step {}'.format(name, step))

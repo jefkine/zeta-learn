@@ -3,6 +3,7 @@
 """Unit tests of the phase 4 backend additions: float32 default, generator, scalar results, in-place family."""
 
 import math
+import os
 import subprocess
 import sys
 
@@ -15,7 +16,8 @@ from ztlearn.backend import numpy_backend
 
 def test_default_floatx_is_float32_in_a_fresh_process():
     code = "from ztlearn import backend as B; print(B.floatx(), B.zeros((1,)).dtype)"
-    out  = subprocess.run([sys.executable, '-c', code], capture_output = True, text = True, check = True).stdout
+    env  = dict(os.environ, ZTLEARN_BACKEND = 'numpy')     # the child is about the numpy default, whatever backend this run uses
+    out  = subprocess.run([sys.executable, '-c', code], capture_output = True, text = True, check = True, env = env).stdout
     assert out.split() == ['float32', 'float32']
 
 
@@ -24,8 +26,8 @@ def test_creators_and_draws_follow_floatx(floatx):
     B.set_floatx(floatx)
     for x in (B.zeros((2,)), B.ones((2,)), B.empty((2,)), B.full((2,), 1.0), B.eye(2),
               B.normal(size = (3,)), B.uniform(size = (3,)), B.dropout_mask((3,), 0.5)):
-        assert x.dtype == np.dtype(floatx)
-    assert B.normal(size = (3,), dtype = 'float64' if floatx == 'float32' else 'float32').dtype != np.dtype(floatx)
+        assert B.dtype(x) == floatx
+    assert B.dtype(B.normal(size = (3,), dtype = 'float64' if floatx == 'float32' else 'float32')) != floatx
 
 
 @pytest.mark.parametrize('name, arg, expected', [
@@ -38,9 +40,9 @@ def test_scalar_in_python_float_out(name, arg, expected):
 
 
 def test_scalar_result_does_not_upcast_float32_array():
-    a = np.ones((2, 2), dtype = 'float32')
-    assert (B.sqrt(2.0) * a).dtype == np.float32
-    assert B.exp(a).dtype == np.float32
+    a = B.asarray(np.ones((2, 2), dtype = 'float32'))
+    assert B.dtype(B.sqrt(2.0) * a) == 'float32'
+    assert B.dtype(B.exp(a)) == 'float32'
 
 
 def test_seed_reproduces_and_validates():
@@ -88,6 +90,7 @@ def test_uniform_and_normal_statistics_and_range():
 def test_dropout_mask_values_and_dtype():
     B.set_floatx('float32')
     m = B.dropout_mask((50, 50), 0.8)
+    m = B.to_numpy(m)
     assert m.dtype == np.float32
     assert set(np.unique(m).tolist()) <= {0.0, np.float32(1 / 0.8).item()}
     assert abs(float((m > 0).mean()) - 0.8) < 0.05
@@ -112,16 +115,16 @@ def test_inplace_group_is_listed_and_documented():
 
 
 def test_inplace_functions_write_and_return():
-    x = np.array([1., 2., 3.], dtype = 'float32'); y = np.array([2., 4., 6.], dtype = 'float32')
-    out = np.empty(3, dtype = 'float32')
-    assert B.idiv(x, y) is x and x.tolist() == [0.5, 0.5, 0.5]
-    x[:] = [1., 2., 3.]; s = np.empty(3, dtype = 'float32')
-    assert B.iaddscaled(x, y, 0.5, s) is x and x.tolist() == [2., 4., 6.]
-    assert y.tolist() == [2., 4., 6.]
-    assert B.add_into(out, x, y) is out and out.tolist() == [4., 8., 12.]
-    assert B.subtract_into(out, x, y) is out and out.tolist() == [0., 0., 0.]
-    assert B.multiply_into(out, x, y) is out and out.tolist() == [4., 16., 36.]
-    assert B.divide_into(out, x, y) is out and out.tolist() == [1., 1., 1.]
-    assert B.square_into(out, y) is out and out.tolist() == [4., 16., 36.]
-    assert B.sqrt_into(out, out) is out and out.tolist() == [2., 4., 6.]
-    assert x.dtype == out.dtype == np.float32
+    x = B.asarray(np.array([1., 2., 3.], dtype = 'float32')); y = B.asarray(np.array([2., 4., 6.], dtype = 'float32'))
+    out = B.empty((3,), dtype = 'float32')
+    assert B.idiv(x, y) is x and B.tolist(x) == [0.5, 0.5, 0.5]
+    x[:] = B.asarray(np.array([1., 2., 3.], dtype = 'float32')); s = B.empty((3,), dtype = 'float32')
+    assert B.iaddscaled(x, y, 0.5, s) is x and B.tolist(x) == [2., 4., 6.]
+    assert B.tolist(y) == [2., 4., 6.]
+    assert B.add_into(out, x, y) is out and B.tolist(out) == [4., 8., 12.]
+    assert B.subtract_into(out, x, y) is out and B.tolist(out) == [0., 0., 0.]
+    assert B.multiply_into(out, x, y) is out and B.tolist(out) == [4., 16., 36.]
+    assert B.divide_into(out, x, y) is out and B.tolist(out) == [1., 1., 1.]
+    assert B.square_into(out, y) is out and B.tolist(out) == [4., 16., 36.]
+    assert B.sqrt_into(out, out) is out and B.tolist(out) == [2., 4., 6.]
+    assert B.dtype(x) == B.dtype(out) == 'float32'
