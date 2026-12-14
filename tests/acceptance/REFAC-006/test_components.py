@@ -21,7 +21,7 @@ def objective_names():
 # ------------------------------------------------------------------ AC-11
 
 @pytest.mark.parametrize('name', ['elu', 'selu', 'relu', 'tanh', 'linear', 'identity', 'sigmoid', 'softmax', 'softplus',
-                                  'leaky_relu', 'elliot_sigmoid'])
+                                  'leaky_relu', 'elliot_sigmoid', 'gelu', 'silu', 'swish'])
 def test_ac11_activation_tape_matches_backward_and_finite_differences(f64, name):
     """AC-11: tape gradient of B.sum(forward(x) * r) agrees within 1e-9 relative (1e-12 absolute) with the
     hand-written backward(x, r) and within 1e-6 with finite differences, away from kinks."""
@@ -48,7 +48,7 @@ def test_ac11_activation_tape_matches_backward_and_finite_differences(f64, name)
 def test_ac11_registry_is_covered():
     """Guard: the parametrised names are exactly the registry."""
     assert set(activation_names()) == {'elu', 'selu', 'relu', 'tanh', 'linear', 'identity', 'sigmoid', 'softmax',
-                                       'softplus', 'leaky_relu', 'elliot_sigmoid'}
+                                       'softplus', 'leaky_relu', 'elliot_sigmoid', 'gelu', 'silu', 'swish'}
 
 
 # ------------------------------------------------------------------ AC-12

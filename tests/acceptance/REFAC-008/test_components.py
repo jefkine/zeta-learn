@@ -25,6 +25,7 @@ OBJ_NAMES    = ['svm', 'hinge', 'hinge_loss', 'huber', 'huber_loss', 'kld', 'kul
 OBJ_NAMES_3D = ['huber', 'huber_loss', 'kld', 'kullback_leibler_divergence', 'mse', 'mean_squared_error', 'hld', 'hellinger_distance',
                 'bce', 'binary_crossentropy', 'cce', 'categorical_crossentropy']
 ACT_NAMES    = ['elu', 'selu', 'relu', 'tanh', 'linear', 'identity', 'sigmoid', 'softmax', 'softplus', 'leaky_relu', 'elliot_sigmoid']
+ACT_NAMES    = ACT_NAMES + ['gelu', 'silu', 'swish']   # FEAT-003 section 7: the three new activation names
 
 
 def test_ac11_guard_the_registries_are_covered():

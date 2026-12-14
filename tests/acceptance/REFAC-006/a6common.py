@@ -298,6 +298,11 @@ def layer_cases():
     from ztlearn.dl.layers import (Dense, Dropout, Flatten, Reshape, Activation, UpSampling2D, Embedding, MaxPooling2D,
                                    AveragePool2D, Conv2D, ConvLoop2D, BatchNormalization, LayerNormalization1D,
                                    RNN, GRU, LSTM, Stack, Residual)
+    import ztlearn.dl.layers as layers_module   # FEAT-003: the two new classes are looked up when a case is built, not when the table is
+
+    def new_layer(name):
+        return lambda: getattr(layers_module, name)()
+
     return {
         'Dense'                 : (lambda: Dense(3),                                                      (4,),      3, 1.0, False),
         'Activation'            : (lambda: Activation('tanh'),                                            (5,),      3, 1.0, False),
@@ -318,6 +323,8 @@ def layer_cases():
         'LSTM'                  : (lambda: LSTM(3, activation = 'tanh'),                                  (3, 4),    2, 0.5, False),
         'Stack'                 : (lambda: Stack(Dense(5, activation = 'tanh'), Dense(3)),                (4,),      3, 1.0, False),
         'Residual'              : (lambda: Residual(Dense(4, activation = 'tanh'), Dense(4)),             (4,),      3, 1.0, False),
+        'LayerNormalization'    : (new_layer('LayerNormalization'),                                         (3, 4),    2, 1.0, False),
+        'RMSNorm'               : (new_layer('RMSNorm'),                                                    (3, 4),    2, 1.0, False),
     }
 
 

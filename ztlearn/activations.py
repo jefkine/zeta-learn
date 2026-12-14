@@ -577,9 +577,130 @@ class Linear:
         return self.__class__.__name__
 
 
+class GELU:
+
+    """
+    **Gaussian Error Linear Unit (GELU)**
+
+    GELU weights its input by the value of the standard normal  cumulative
+    distribution function at the input:  f(x) = x * Phi(x)  with
+    Phi(x) = (1 + erf(x / sqrt(2))) / 2.  Its derivative is
+    Phi(x) + x * exp(-x^2 / 2) / sqrt(2 * pi).  This is the exact form, not
+    the tanh approximation.
+
+    References:
+        [1] Gaussian Error Linear Units (GELUs)
+            * [Dan Hendrycks, Kevin Gimpel, 2016] https://arxiv.org/abs/1606.08415
+            * [PDF] https://arxiv.org/pdf/1606.08415.pdf
+    """
+
+    _SQRT_2    = 1.4142135623730951
+    _SQRT_2_PI = 2.5066282746310002
+
+    def __init__(self, activation_dict): pass
+
+    def activation(self, input_signal):
+
+        """
+        GELU activation applied to input provided
+
+        Args:
+            input_signal (numpy.array): the input numpy array
+
+        Returns:
+            numpy.array: the output of the GELU function applied to the input
+        """
+
+        return input_signal * (0.5 * (1.0 + B.erf(input_signal / GELU._SQRT_2)))
+
+    def derivative(self, input_signal):
+
+        """
+        GELU derivative applied to input provided
+
+        Args:
+            input_signal (numpy.array): the input numpy array
+
+        Returns:
+            numpy.array: the output of the GELU derivative applied to the input
+        """
+
+        cdf = 0.5 * (1.0 + B.erf(input_signal / GELU._SQRT_2))
+        pdf = B.exp(-0.5 * input_signal * input_signal) / GELU._SQRT_2_PI
+
+        return cdf + input_signal * pdf
+
+    @property
+    def activation_name(self):
+        return self.__class__.__name__
+
+
+class SiLU:
+
+    """
+    **Sigmoid Linear Unit (SiLU, swish)**
+
+    SiLU multiplies its input by the sigmoid of the input:  f(x) = x * s(x)
+    with s(x) = 1 / (1 + exp(-x)).  Its derivative is
+    s(x) * (1 + x * (1 - s(x))).  It is registered as 'silu' and 'swish'.
+
+    References:
+        [1] Sigmoid-Weighted Linear Units for Neural Network Function Approximation in Reinforcement Learning
+            * [Stefan Elfwing, et. al., 2017] https://arxiv.org/abs/1702.03118
+        [2] Searching for Activation Functions
+            * [Prajit Ramachandran, et. al., 2017] https://arxiv.org/abs/1710.05941
+    """
+
+    def __init__(self, activation_dict): pass
+
+    def sigmoid(self, input_signal):
+        # the overflow free form of Sigmoid.activation
+        non_negative = input_signal >= 0
+        e            = B.exp(B.where(non_negative, -input_signal, input_signal))
+
+        return B.where(non_negative, 1.0, e) / (1.0 + e)
+
+    def activation(self, input_signal):
+
+        """
+        SiLU activation applied to input provided
+
+        Args:
+            input_signal (numpy.array): the input numpy array
+
+        Returns:
+            numpy.array: the output of the SiLU function applied to the input
+        """
+
+        return input_signal * self.sigmoid(input_signal)
+
+    def derivative(self, input_signal):
+
+        """
+        SiLU derivative applied to input provided
+
+        Args:
+            input_signal (numpy.array): the input numpy array
+
+        Returns:
+            numpy.array: the output of the SiLU derivative applied to the input
+        """
+
+        s = self.sigmoid(input_signal)
+
+        return s * (1.0 + input_signal * (1.0 - s))
+
+    @property
+    def activation_name(self):
+        return self.__class__.__name__
+
+
 class ActivationFunction:
 
     _functions = {
+        'gelu'           : GELU,
+        'silu'           : SiLU,
+        'swish'          : SiLU,
         'elu'            : ELU,
         'selu'           : SELU,
         'relu'           : ReLU,

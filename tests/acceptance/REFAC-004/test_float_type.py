@@ -217,6 +217,8 @@ def layer_cases():
         'LSTM'                 : (lambda: [L.LSTM(3, input_shape = (4, 5))], seq, False),
         'Stack'                : (lambda: [L.Stack(L.Dense(5, activation = 'relu'), L.Dense(3), input_shape = (4,))], vec, False),
         'Residual'             : (lambda: [L.Residual(L.Dense(4, activation = 'relu'), L.Dense(4), input_shape = (4,))], vec, False),
+        'LayerNormalization'   : (lambda: [L.Dense(4, input_shape = (4,)), L.LayerNormalization()], vec, False),
+        'RMSNorm'              : (lambda: [L.Dense(4, input_shape = (4,)), L.RMSNorm()], vec, False),
     }
     return cases
 
