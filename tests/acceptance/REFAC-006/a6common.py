@@ -325,6 +325,9 @@ def layer_cases():
         'Residual'              : (lambda: Residual(Dense(4, activation = 'tanh'), Dense(4)),             (4,),      3, 1.0, False),
         'LayerNormalization'    : (new_layer('LayerNormalization'),                                         (3, 4),    2, 1.0, False),
         'RMSNorm'               : (new_layer('RMSNorm'),                                                    (3, 4),    2, 1.0, False),
+        # FEAT-005 section 7: the two attention layers, looked up when a case is built (MultiHeadAttention needs num_heads, so it has its own lambda)
+        'Attention'             : (lambda: layers_module.Attention(),                                       (3, 4),    2, 0.5, False),
+        'MultiHeadAttention'    : (lambda: layers_module.MultiHeadAttention(2),                             (3, 4),    2, 0.5, False),
     }
 
 

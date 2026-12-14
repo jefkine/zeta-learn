@@ -6,6 +6,7 @@ Subpackages
 
 .. toctree::
 
+    ztlearn.dl.layers.attention
     ztlearn.dl.layers.recurrent
 
 Composite layers
@@ -42,6 +43,15 @@ composite, which combines its sublayers in its own ``forward``, is written the s
 
 A layer given to ``build_sublayer`` must not have an ``activation`` argument; put it in a ``Stack``.
 Without a ``backward`` the composite trains in the ``auto`` differentiation mode only.
+
+Dense and attention layers
+--------------------------
+
+``Dense`` applies its weights to the last axis of an input of any rank from 2, so a ``(batch, time, features)``
+array is projected feature by feature; its ``output_shape`` is ``input_shape[:-1] + (units,)``. ``Attention`` and
+``MultiHeadAttention`` (package ``ztlearn.dl.layers.attention``; Vaswani et al., 2017, arXiv 1706.03762) are
+self-attention layers built from ``Dense`` sublayers named ``query``, ``key``, ``value`` (and ``output``); the
+optional causal mask keeps a position from attending to later ones.
 
 Normalization layers and activations
 ------------------------------------

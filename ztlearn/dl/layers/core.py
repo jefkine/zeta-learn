@@ -57,10 +57,11 @@ class Dense(Layer):
 
     @property
     def output_shape(self):
-        return (self.units,)
+        # the weights act on the last axis: the leading axes of the input shape stay
+        return tuple(self.input_shape or ())[:-1] + (self.units,)
 
     def create_parameters(self):
-        self.kernel_shape = (self.input_shape[0], self.units)
+        self.kernel_shape = (self.input_shape[-1], self.units)
         self.add_parameter('weights', self.initial_weights(self.kernel_shape))
         self.add_parameter('bias', B.zeros((1, self.units)))
 
@@ -70,11 +71,25 @@ class Dense(Layer):
         return inputs @ self.weights.value + self.bias.value
 
     def backward(self, grad):
+        if len(self.inputs.shape) > 2:
+            return self.backward_rows(grad)
+
         if self.trainable:
             self.weights.grad = B.transpose(self.inputs) @ grad
             self.bias.grad    = B.sum(grad, axis = 0, keepdims = True)
 
         return grad @ B.transpose(self.weights.value)
+
+    def backward_rows(self, grad):
+        # input of rank 3 or more: every axis but the last is flattened into rows
+        input_rows = B.reshape(self.inputs, (-1, self.inputs.shape[-1]))
+        grad_rows  = B.reshape(grad, (-1, grad.shape[-1]))
+
+        if self.trainable:
+            self.weights.grad = B.matmul(B.transpose(input_rows), grad_rows)
+            self.bias.grad    = B.sum(grad_rows, axis = 0, keepdims = True)
+
+        return B.matmul(grad, B.transpose(self.weights.value))
 
 
 class Dropout(Layer):

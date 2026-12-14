@@ -1,0 +1,47 @@
+{
+  "backend": "numpy",
+  "numpy_version": "2.5.5",
+  "cpu_count": 16,
+  "results": [
+    {
+      "backend": "numpy",
+      "model": "cnn_8x8",
+      "input_size": 8,
+      "batch_size": 128,
+      "dtype": "float32",
+      "diff": "manual",
+      "optimizer": "adam",
+      "repeats": 5,
+      "warmup": 1,
+      "median_ms": 35.3113119781483,
+      "min_ms": 31.716944999061525,
+      "times_ms": [
+        37.281572993379086,
+        31.716944999061525,
+        35.3113119781483,
+        31.743914005346596,
+        36.69845301192254
+      ]
+    },
+    {
+      "backend": "numpy",
+      "model": "cnn_28x28",
+      "input_size": 28,
+      "batch_size": 128,
+      "dtype": "float32",
+      "diff": "manual",
+      "optimizer": "adam",
+      "repeats": 5,
+      "warmup": 1,
+      "median_ms": 419.5427620143164,
+      "min_ms": 409.25856700050645,
+      "times_ms": [
+        447.4744799954351,
+        452.5647980044596,
+        419.5427620143164,
+        409.25856700050645,
+        414.6470749983564
+      ]
+    }
+  ]
+}

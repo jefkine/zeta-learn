@@ -221,6 +221,9 @@ def layer_cases():
         'Residual'             : (lambda: [L.Residual(L.Dense(4, activation = 'relu'), L.Dense(4), input_shape = (4,))], vec, False),
         'LayerNormalization'   : (lambda: [L.Dense(4, input_shape = (4,)), L.LayerNormalization()], vec, False),
         'RMSNorm'              : (lambda: [L.Dense(4, input_shape = (4,)), L.RMSNorm()], vec, False),
+        # FEAT-005 section 7: a float32 case for each attention layer (Dense on (4, 5) sequences gives the (4, 4) input they need)
+        'Attention'            : (lambda: [L.Dense(4, input_shape = (4, 5)), L.Attention(causal = True)], seq, False),
+        'MultiHeadAttention'   : (lambda: [L.Dense(4, input_shape = (4, 5)), L.MultiHeadAttention(2)], seq, False),
     }
     return cases
 

@@ -2,6 +2,7 @@
 
 # import packages(s)
 from . import recurrent
+from . import attention
 
 # import file(s)
 from . import base
@@ -48,6 +49,10 @@ from .normalization import RMSNorm
 from .recurrent import RNN
 from .recurrent import GRU
 from .recurrent import LSTM
+
+# attention layer(s)
+from .attention import Attention
+from .attention import MultiHeadAttention
 
 # container layer(s)
 from .containers import Stack
