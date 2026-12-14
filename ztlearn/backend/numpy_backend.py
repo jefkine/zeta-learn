@@ -13,6 +13,8 @@ import builtins as _py
 import zipfile as _zipfile
 import numpy   as np
 
+from scipy import special as _special
+
 from .windows import get_pad
 from .windows import get_window_dims
 
@@ -23,7 +25,7 @@ __all__ = [
 
     # elementwise
     'add', 'subtract', 'multiply', 'divide', 'exp', 'log', 'sqrt', 'square', 'abs', 'maximum', 'minimum', 'clip',
-    'where', 'tanh', 'sign', 'power', 'reciprocal', 'expm1', 'logaddexp', 'round',
+    'where', 'tanh', 'sign', 'power', 'reciprocal', 'expm1', 'logaddexp', 'round', 'sin', 'cos', 'erf',
 
     # reductions
     'sum', 'mean', 'var', 'std', 'max', 'min', 'prod', 'ptp', 'argmax', 'argmin', 'any', 'all', 'count_nonzero',
@@ -33,7 +35,7 @@ __all__ = [
 
     # shape and indexing
     'reshape', 'concatenate', 'stack', 'column_stack', 'repeat', 'pad', 'expand_dims', 'squeeze', 'roll', 'delete',
-    'take', 'nonzero', 'index_update', 'index_add',
+    'take', 'nonzero', 'index_update', 'index_add', 'tril', 'cumsum', 'take_along_axis', 'argsort',
 
     # random
     'seed', 'normal', 'uniform', 'dropout_mask', 'permutation', 'randint', 'random_state',
@@ -194,6 +196,22 @@ def logaddexp(x1, x2):
 def round(x, decimals = 0):
     return np.round(x, decimals)
 
+def _float_unary(function, x):
+    """ like _unary, an integer or bool array is first made float64 """
+    if type(x) is int or type(x) is float:
+        return float(function(float(x)))
+    x = np.asarray(x)
+    return function(x if x.dtype.kind == 'f' else x.astype(np.float64))
+
+def sin(x):
+    return _float_unary(np.sin, x)
+
+def cos(x):
+    return _float_unary(np.cos, x)
+
+def erf(x):
+    return _float_unary(_special.erf, x)
+
 
 #-----------------------------------------------------------------------------#
 #                                REDUCTIONS                                   #
@@ -323,6 +341,34 @@ def index_add(x, indices, values):
     sums = np.bincount(positions.ravel(), weights = values.ravel(), minlength = x.size)
 
     return x + sums.reshape(x.shape).astype(x.dtype)
+
+def tril(x, k = 0):
+    """ x with the elements above the k-th diagonal of the last two axes set to zero; needs 2 or more dimensions """
+    x = np.asarray(x)
+    if x.ndim < 2:
+        raise ValueError('tril needs an array with at least 2 dimensions, got {}'.format(x.ndim))
+    return np.tril(x, k)
+
+def cumsum(x, axis = None):
+    """ running sum along axis; axis None runs over the flattened array """
+    return np.cumsum(x, axis = axis)
+
+def take_along_axis(x, indices, axis):
+    """ the values of x picked by the integer array indices along axis; the other axes broadcast """
+    if axis is None:
+        raise TypeError('take_along_axis needs an integer axis')
+    return np.take_along_axis(np.asarray(x), np.asarray(indices), axis)
+
+def argsort(x, axis = -1, descending = False):
+    """ int64 indices that sort x along axis; a stable sort, so equal elements keep the lower index first in both directions """
+    x = np.asarray(x)
+    if not descending:
+        return np.argsort(x, axis = axis, kind = 'stable').astype(np.int64)
+
+    # ascending sort of the reversed axis, read backwards: the ties come out with the lower original index first
+    n       = x.shape[axis]
+    reverse = np.flip(np.argsort(np.flip(x, axis), axis = axis, kind = 'stable'), axis)
+    return (n - 1 - reverse).astype(np.int64)
 
 
 #-----------------------------------------------------------------------------#

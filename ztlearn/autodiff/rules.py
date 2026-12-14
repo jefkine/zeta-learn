@@ -20,7 +20,7 @@ RULES = {}
 
 # functions whose result does not depend on the values of their array arguments in a differentiable way
 INFO = frozenset(['shape', 'dtype', 'ndim', 'size', 'argmax', 'argmin', 'any', 'all', 'count_nonzero', 'nonzero', 'sign',
-                  'zeros_like', 'ones_like', 'to_numpy', 'tolist', 'array_str', 'detach'])
+                  'zeros_like', 'ones_like', 'to_numpy', 'tolist', 'array_str', 'detach', 'argsort'])
 
 # functions that write into one of their arguments
 INPLACE = frozenset(['iadd', 'isub', 'imul', 'idiv', 'iaddscaled', 'add_into', 'subtract_into', 'multiply_into',
@@ -172,6 +172,9 @@ _unary('abs',        lambda g, x, out: B.multiply(g, B.sign(x)))
 _unary('tanh',       lambda g, x, out: B.multiply(g, B.subtract(1.0, B.multiply(out, out))))
 _unary('reciprocal', lambda g, x, out: _negative(B.multiply(g, B.multiply(out, out))))
 _unary('expm1',      lambda g, x, out: B.multiply(g, B.add(out, 1.0)))
+_unary('sin',        lambda g, x, out: B.multiply(g, B.cos(x)))
+_unary('cos',        lambda g, x, out: _negative(B.multiply(g, B.sin(x))))
+_unary('erf',        lambda g, x, out: B.multiply(g, B.multiply(B.exp(_negative(B.square(x))), 1.1283791670955126)))
 
 @_register('clip', ('x',))
 def _clip(v):
@@ -421,6 +424,50 @@ def _index_add(v):
     out                = B.index_add(x, indices, values)
 
     return out, lambda grad, names: {'x': grad, 'values': unbroadcast(grad[indices], B.shape(values))}
+
+@_register('tril', ('x',), ('k',))
+def _tril(v):
+    x, k = v['x'], v['k']
+    return B.tril(x, k), lambda grad, names: {'x': B.tril(grad, k)}
+
+@_register('cumsum', ('x',), ('axis',))
+def _cumsum(v):
+    x, axis = v['x'], v['axis']
+    out     = B.cumsum(x, axis = axis)
+
+    def vjp(grad, names):
+        # running sum taken from the end of the axis: reverse, accumulate, reverse
+        ax      = 0 if axis is None else axis % B.ndim(x)
+        reverse = B.arange(B.shape(grad)[ax] - 1, -1, -1)
+        total   = B.cumsum(B.take(grad, reverse, axis = ax), axis = ax)
+        return {'x': B.reshape(B.take(total, reverse, axis = ax), B.shape(x))}
+
+    return out, vjp
+
+@_register('take_along_axis', ('x',), ('indices', 'axis'))
+def _take_along_axis(v):
+    x, indices, axis = v['x'], v['indices'], v['axis']
+    out              = B.take_along_axis(x, indices, axis)
+
+    def vjp(grad, names):
+        ax     = axis % B.ndim(x)
+        shape  = list(B.shape(out))
+        picked = B.asarray(indices)
+        picked = B.add(B.where(picked < 0, B.add(picked, B.shape(x)[ax]), picked), B.zeros(tuple(shape), dtype = 'int64'))
+
+        # an index array per axis: the picked positions along ax, a range along every other axis
+        index = []
+        for d, n in enumerate(shape):
+            if d == ax:
+                index.append(picked)
+            else:
+                index.append(B.reshape(B.arange(n), tuple(n if i == d else 1 for i in range(len(shape)))))
+
+        shape[ax] = B.shape(x)[ax]
+        scattered = B.index_add(B.zeros(tuple(shape), dtype = B.dtype(grad)), tuple(index), grad)
+        return {'x': unbroadcast(scattered, B.shape(x))}
+
+    return out, vjp
 
 @_register('astype', ('x',))
 def _astype(v):

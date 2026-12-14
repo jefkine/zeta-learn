@@ -28,7 +28,7 @@ __all__ = [
 
     # elementwise
     'add', 'subtract', 'multiply', 'divide', 'exp', 'log', 'sqrt', 'square', 'abs', 'maximum', 'minimum', 'clip',
-    'where', 'tanh', 'sign', 'power', 'reciprocal', 'expm1', 'logaddexp', 'round',
+    'where', 'tanh', 'sign', 'power', 'reciprocal', 'expm1', 'logaddexp', 'round', 'sin', 'cos', 'erf',
 
     # reductions
     'sum', 'mean', 'var', 'std', 'max', 'min', 'prod', 'ptp', 'argmax', 'argmin', 'any', 'all', 'count_nonzero',
@@ -38,7 +38,7 @@ __all__ = [
 
     # shape and indexing
     'reshape', 'concatenate', 'stack', 'column_stack', 'repeat', 'pad', 'expand_dims', 'squeeze', 'roll', 'delete',
-    'take', 'nonzero', 'index_update', 'index_add',
+    'take', 'nonzero', 'index_update', 'index_add', 'tril', 'cumsum', 'take_along_axis', 'argsort',
 
     # random
     'seed', 'normal', 'uniform', 'dropout_mask', 'permutation', 'randint', 'random_state',
@@ -323,6 +323,16 @@ def round(x, decimals = 0):
     return (torch.round(x.to(torch.float64) / factor) * factor).to(x.dtype)
 
 
+def sin(x):
+    return _unary_float(torch.sin, x)
+
+def cos(x):
+    return _unary_float(torch.cos, x)
+
+def erf(x):
+    return _unary_float(torch.erf, x)
+
+
 #-----------------------------------------------------------------------------#
 #                                REDUCTIONS                                   #
 #-----------------------------------------------------------------------------#
@@ -595,6 +605,67 @@ def index_add(x, indices, values):
     sums = torch.zeros(x.numel(), dtype = x.dtype).index_add_(0, positions.reshape(-1), values.reshape(-1))
 
     return x + sums.reshape(x.shape)
+
+
+def _axis(axis, ndim):
+    """ axis as a non negative int; IndexError when it is out of range """
+    if axis is None or isinstance(axis, bool) or not isinstance(axis, (int, np.integer)):
+        raise TypeError('axis must be an integer, got {!r}'.format(axis))
+    if not -ndim <= axis < ndim:
+        raise IndexError('axis {} is out of range for an array of {} dimensions'.format(axis, ndim))
+    return int(axis) % ndim
+
+def tril(x, k = 0):
+    """ x with the elements above the k-th diagonal of the last two axes set to zero; needs 2 or more dimensions """
+    x = _t(x)
+    if x.dim() < 2:
+        raise ValueError('tril needs an array with at least 2 dimensions, got {}'.format(x.dim()))
+    return torch.tril(x, int(k))
+
+def cumsum(x, axis = None):
+    """ running sum along axis; axis None runs over the flattened array """
+    x = _t(x)
+    if axis is None:
+        return torch.cumsum(x.reshape(-1), 0)
+    return torch.cumsum(x, _axis(axis, x.dim()))
+
+def take_along_axis(x, indices, axis):
+    """ the values of x picked by the integer array indices along axis; the other axes broadcast """
+    x       = _t(x)
+    indices = _t(indices)
+    if indices.dtype.is_floating_point or indices.dtype == torch.bool:
+        raise IndexError('indices must be an integer array, got {}'.format(str(indices.dtype).replace('torch.', '')))
+    if indices.dim() != x.dim():
+        raise ValueError('indices and x must have the same number of dimensions, got {} and {}'.format(indices.dim(), x.dim()))
+
+    axis = _axis(axis, x.dim())
+    n    = x.shape[axis]
+    if indices.numel() and (indices.min() < -n or indices.max() >= n):
+        raise IndexError('an index is out of range for axis {} of size {}'.format(axis, n))
+
+    indices = indices.to(torch.int64)
+    indices = torch.where(indices < 0, indices + n, indices)
+    shape   = [_py.max(a, b) if _py.min(a, b) == 1 else a for a, b in zip(x.shape, indices.shape)]
+    if _py.any(a != b and _py.min(a, b) != 1 for d, (a, b) in enumerate(zip(x.shape, indices.shape)) if d != axis):
+        raise ValueError('indices of shape {} do not broadcast against x of shape {}'.format(tuple(indices.shape), tuple(x.shape)))
+
+    x_shape       = list(shape)
+    x_shape[axis] = n
+    index_shape   = list(shape)
+    index_shape[axis] = indices.shape[axis]
+
+    return torch.gather(x.expand(x_shape), axis, indices.expand(index_shape))
+
+def argsort(x, axis = -1, descending = False):
+    """ int64 indices that sort x along axis; a stable sort, so equal elements keep the lower index first in both directions """
+    x    = _t(x)
+    axis = _axis(axis, x.dim())
+    if not descending:
+        return torch.sort(x, dim = axis, stable = True).indices
+
+    # ascending sort of the reversed axis, read backwards: the ties come out with the lower original index first
+    reverse = torch.flip(torch.sort(torch.flip(x, (axis,)), dim = axis, stable = True).indices, (axis,))
+    return x.shape[axis] - 1 - reverse
 
 
 #-----------------------------------------------------------------------------#
