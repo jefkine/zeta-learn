@@ -109,6 +109,7 @@ Creation
 Elementwise
 ~~~~~~~~~~~
 
+``sin``, ``cos`` and ``erf`` (the error function, ``2 / sqrt(pi)`` times the integral of ``exp(-t^2)`` from 0 to ``x``) keep a float dtype; an integer or bool array gives float64 and a Python number gives a Python ``float``.
 
 .. code-block:: text
 
@@ -132,6 +133,9 @@ Elementwise
     expm1(x)
     logaddexp(x1, x2)
     round(x, decimals=0)
+    sin(x)
+    cos(x)
+    erf(x)
 
 
 Reductions
@@ -175,6 +179,8 @@ Linear algebra
 Shape and indexing
 ~~~~~~~~~~~~~~~~~~
 
+``tril(x, k=0)`` sets the elements above the ``k``-th diagonal of the last two axes to zero; ``x`` needs at least 2 dimensions (``ValueError`` otherwise). ``cumsum(x, axis=None)`` is the running sum along ``axis`` (over the flattened array when ``axis`` is ``None``); bool and narrow integers give int64. ``take_along_axis(x, indices, axis)`` picks values of ``x`` along ``axis`` with an integer array ``indices`` of the same number of dimensions (other axes broadcast, negative indices count from the end); an index out of range raises ``IndexError``, ``indices`` of another number of dimensions ``ValueError``. ``argsort(x, axis=-1, descending=False)`` returns int64 indices that sort ``x``; the sort is stable in both directions, so among equal elements the lower index comes first. On the numpy tape ``sin``, ``cos``, ``erf``, ``tril``, ``cumsum`` and ``take_along_axis`` are differentiable with respect to ``x``, and ``argsort`` is an information function.
+
 ``index_update(x, indices, values)`` returns a copy of ``x`` with ``x[indices] = values``; it replaces writes of the form ``x[indices] = values``. ``index_add(x, indices, values)`` returns a copy of ``x`` in which ``values`` are added at ``x[indices]``; an index that is repeated accumulates, which ``x[indices] += values`` does not do.
 
 
@@ -194,6 +200,10 @@ Shape and indexing
     nonzero(x)
     index_update(x, indices, values)
     index_add(x, indices, values)
+    tril(x, k=0)
+    cumsum(x, axis=None)
+    take_along_axis(x, indices, axis)
+    argsort(x, axis=-1, descending=False)
 
 
 Random

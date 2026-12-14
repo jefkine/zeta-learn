@@ -108,6 +108,16 @@ unary('round', NUM)
 add('round', FLOATS, [('decimals2', lambda dt: ((A(dt, (3, 4)), 2), {})), ('decimals-kw', lambda dt: ((A(dt, (3, 4)),), {'decimals': 1}))])
 CASES.append(('round-half-even', 'round', (np.array([0.5, 1.5, 2.5, -0.5, -1.5, 3.5]),), {}))
 
+# FEAT-002: sine, cosine and error function (float rule: integer and bool arrays give float64)
+unary('sin', ALL4)
+unary('cos', ALL4)
+unary('erf', ALL4)
+CASES.append(('sin-large-f64', 'sin', (np.linspace(-20., 20., 41),), {}))
+CASES.append(('cos-large-f32', 'cos', (np.linspace(-20., 20., 41, dtype = F32),), {}))
+CASES.append(('erf-extremes-f64', 'erf', (np.array([-np.inf, -8., -6., -1e-300, 0., 1e-300, 6., 8., np.inf]),), {}))
+CASES.append(('erf-extremes-f32', 'erf', (np.array([-np.inf, -8., -6., -1., 0., 1e-30, 6., 8., np.inf], dtype = F32),), {}))
+CASES.append(('erf-grid-f64', 'erf', (np.linspace(-6., 6., 49),), {}))
+
 BIN_SHAPES = [('same', (3, 4), (3, 4)), ('row', (3, 4), (4,)), ('col', (3, 1), (1, 4)), ('0d-vec', (), (3,)),
               ('empty', (0, 3), (3,)), ('0d-0d', (), ())]
 
@@ -265,6 +275,43 @@ add('index_add', NUM, [('rows', lambda dt: ((A(dt, (4, 3)), np.array([0, 2]), 7)
                        ('slice', lambda dt: ((A(dt, (4, 3)), (slice(None), 1), 2), {})), ('axis1-fancy', lambda dt: ((A(dt, (2, 4)), (slice(None), np.array([3, 3, 0])), A(dt, (2, 3), seed = 2)), {})),
                        ('flat-zeros', lambda dt: ((np.zeros((6,), dtype = dt), np.array([2, 2, 5]), A(dt, (3,), seed = 2)), {}))])
 add('index_update', (BOOL,), [('rows', lambda dt: ((A(dt, (4, 3)), np.array([0, 2]), True), {}))])
+
+# FEAT-002: tril, cumsum, take_along_axis, argsort
+add('tril', ALL4, [('square', lambda dt: ((A(dt, (4, 4)),), {})), ('wide', lambda dt: ((A(dt, (3, 5)),), {})), ('tall', lambda dt: ((A(dt, (5, 3)),), {})),
+                   ('batch4d', lambda dt: ((A(dt, (2, 3, 4, 4)),), {})), ('3d-wide', lambda dt: ((A(dt, (2, 3, 5)),), {})),
+                   ('k1', lambda dt: ((A(dt, (4, 4)), 1), {})), ('k-1-kw', lambda dt: ((A(dt, (4, 4)),), {'k': -1})), ('k2-wide', lambda dt: ((A(dt, (3, 5)), 2), {})),
+                   ('k-5', lambda dt: ((A(dt, (4, 4)), -5), {})), ('k9', lambda dt: ((A(dt, (4, 4)), 9), {})), ('k-1-tall', lambda dt: ((A(dt, (5, 3)), -1), {})),
+                   ('k1-batch', lambda dt: ((A(dt, (2, 3, 4, 4)), 1), {})), ('one', lambda dt: ((A(dt, (1, 1)),), {})),
+                   ('empty-rows', lambda dt: ((A(dt, (0, 3)),), {})), ('empty-cols', lambda dt: ((A(dt, (3, 0)), 1), {}))])
+add('cumsum', ALL4, [('default', lambda dt: ((A(dt, (3, 4)),), {})), ('none', lambda dt: ((A(dt, (3, 4)),), {'axis': None})), ('0', lambda dt: ((A(dt, (3, 4)), 0), {})),
+                     ('1', lambda dt: ((A(dt, (3, 4)), 1), {})), ('neg1-kw', lambda dt: ((A(dt, (3, 4)),), {'axis': -1})), ('neg2', lambda dt: ((A(dt, (3, 4)), -2), {})),
+                     ('3d-0', lambda dt: ((A(dt, (2, 3, 4)), 0), {})), ('3d-1', lambda dt: ((A(dt, (2, 3, 4)), 1), {})), ('3d-2', lambda dt: ((A(dt, (2, 3, 4)), 2), {})),
+                     ('3d-none', lambda dt: ((A(dt, (2, 3, 4)),), {})), ('1d', lambda dt: ((A(dt, (6,)), 0), {})), ('1d-default', lambda dt: ((A(dt, (6,)),), {})),
+                     ('empty-1d', lambda dt: ((A(dt, (0,)), 0), {})), ('empty-0', lambda dt: ((A(dt, (0, 3)), 0), {})), ('empty-1', lambda dt: ((A(dt, (0, 3)), 1), {})),
+                     ('empty-none', lambda dt: ((A(dt, (0, 3)),), {})), ('empty-cols-none', lambda dt: ((A(dt, (3, 0)),), {}))])
+add('take_along_axis', ALL4, [('axis1', lambda dt: ((A(dt, (2, 3)), np.array([[2], [0]]), 1), {})), ('axis1-kw', lambda dt: ((A(dt, (2, 3)), np.array([[2, 0, 1], [1, 1, 0]])), {'axis': 1})),
+                              ('axis0', lambda dt: ((A(dt, (4, 3)), np.array([[3, 0, 1], [2, 2, 0]]), 0), {})), ('neg-axis', lambda dt: ((A(dt, (4, 3)), np.array([[0], [1], [2], [0]]), -1), {})),
+                              ('repeated', lambda dt: ((A(dt, (2, 3)), np.array([[1, 1, 1, 1], [2, 2, 0, 2]]), 1), {})), ('neg-idx', lambda dt: ((A(dt, (3, 4)), np.array([[-1, -4], [0, -2], [3, -3]]), 1), {})),
+                              ('bcast-x', lambda dt: ((A(dt, (1, 3)), np.array([[0, 2], [1, 1], [2, 0], [0, 0]]), 1), {})), ('bcast-idx', lambda dt: ((A(dt, (4, 3)), np.array([[2, 0]]), 1), {})),
+                              ('3d-last', lambda dt: ((A(dt, (2, 3, 4)), np.array([[[3], [0], [1]], [[2], [2], [0]]]), 2), {})), ('3d-mid', lambda dt: ((A(dt, (2, 3, 4)), np.array([[[0, 2, 1, 1]], [[2, 2, 0, 1]]]), 1), {})),
+                              ('3d-first', lambda dt: ((A(dt, (2, 3, 4)), np.array([[[1, 0, 1, 0], [0, 1, 0, 1], [1, 1, 0, 0]]]), 0), {})),
+                              ('4d', lambda dt: ((A(dt, (2, 2, 3, 3)), np.array([[[[0, 1], [2, 2], [1, 0]], [[1, 1], [0, 2], [2, 1]]]]), 3), {})),
+                              ('int32-idx', lambda dt: ((A(dt, (2, 3)), np.array([[2], [0]], dtype = np.int32), 1), {})),
+                              ('empty', lambda dt: ((A(dt, (0, 3)), np.zeros((0, 2), dtype = np.int64), 1), {}))])
+add('argsort', ALL4, [('default', lambda dt: ((A(dt, (3, 4)),), {})), ('axis0', lambda dt: ((A(dt, (3, 4)), 0), {})), ('neg1-kw', lambda dt: ((A(dt, (3, 4)),), {'axis': -1})),
+                      ('desc', lambda dt: ((A(dt, (3, 4)),), {'descending': True})), ('desc-axis0', lambda dt: ((A(dt, (3, 4)), 0, True), {})),
+                      ('desc-kw', lambda dt: ((A(dt, (3, 4)),), {'axis': 0, 'descending': True})), ('1d', lambda dt: ((A(dt, (7,)),), {})),
+                      ('1d-desc', lambda dt: ((A(dt, (7,)),), {'descending': True})), ('single', lambda dt: ((A(dt, (1,)),), {})),
+                      ('3d-0', lambda dt: ((A(dt, (3, 4, 5)), 0), {})), ('3d-1', lambda dt: ((A(dt, (3, 4, 5)), 1), {})), ('3d-2', lambda dt: ((A(dt, (3, 4, 5)), 2), {})),
+                      ('3d-neg2-desc', lambda dt: ((A(dt, (3, 4, 5)), -2, True), {})), ('long-ties', lambda dt: ((A(dt, (2, 300)),), {})),
+                      ('long-ties-desc', lambda dt: ((A(dt, (2, 300)),), {'descending': True})),
+                      ('empty-axis1', lambda dt: ((A(dt, (3, 0)),), {})), ('empty-axis0', lambda dt: ((A(dt, (0, 3)), 0), {})), ('empty-1d', lambda dt: ((A(dt, (0,)),), {}))])
+CASES.append(('argsort-ties-f64', 'argsort', (np.array([[3., 1., 3., 2.], [2., 2., 2., 2.]]),), {}))
+CASES.append(('argsort-ties-desc-f64', 'argsort', (np.array([[3., 1., 3., 2.], [2., 2., 2., 2.]]),), {'descending': True}))
+CASES.append(('argsort-sorted', 'argsort', (np.arange(6.),), {}))
+CASES.append(('argsort-reversed-desc', 'argsort', (np.arange(6.)[::-1].copy(),), {'descending': True}))
+CASES.append(('argsort-section5', 'argsort', (np.array([3, 1, 3, 2]),), {}))
+CASES.append(('argsort-section5-desc', 'argsort', (np.array([3, 1, 3, 2]),), {'descending': True}))
 
 CASE_PARAMS = [pytest.param(name, args, kwargs, id = cid) for cid, name, args, kwargs in CASES if cid is not None]
 CASE_NAMES  = {c[1] for c in CASES}

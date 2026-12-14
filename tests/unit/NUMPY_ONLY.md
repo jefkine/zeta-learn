@@ -39,3 +39,4 @@ Files of the shared helpers and gradient/layer slice (`test_layer_gradients.py`,
 | `test_differentiation_engines.py::test_tape_engine_agrees_with_manual_engine_and_cleans_up` | `TapeEngine` |
 | `test_differentiation_engines.py::test_tape_engine_needs_auto_mode` | `TapeEngine` |
 | `test_differentiation_engines.py::test_trainer_uses_only_the_engine` | patches `numpy_backend.auto_engine` (internal of numpy_backend) |
+| `test_feat002_backend_functions.py::test_tape_gradients_of_the_new_functions` | tape rules of the new functions (the tape) |

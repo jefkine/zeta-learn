@@ -1,7 +1,7 @@
 # acceptance-lock task=FEAT-001
 # approved-by: jefkine <jefkine@gmail.com>
-# approved-at: 2026-12-13T13:13:49+00:00
-# git-sha: 1682a61
+# approved-at: 2026-12-13T14:30:14+00:00
+# git-sha: cf4503e
 816363fd4ec3e0963167f9b7402ee5352fc31b61a70a4fb097a79a42f2369fe2  docs/specifications/FEAT-001.md
 aa99f0c9f45526f81a1ebb165ada8b70aaffe76a06294d89976b55322ec6b5fc  tests/acceptance/FEAT-001/MANUAL.md
 88e0e3fcc57791139857ba55b5f42dbd5178b046bf81e836d0e4952641101d69  tests/acceptance/FEAT-001/backend_all_1682a61.json
@@ -15,7 +15,7 @@ d2128f61286d3bfadc91616fd28dc73f305cac4cbfa4ce58a327372e9733e872  tests/acceptan
 bca886854d136bc4470a3ad8c917afd1836150799e6bafe7193bde5c063e7f08  tests/acceptance/FEAT-001/test_modes.py
 4817bfbacb2ce92ae6b7b5164c0936b044bbb226b89fed4047eedee470d083e4  tests/acceptance/FEAT-001/test_saveload.py
 927fb31eba1bd3310dd510a00ee5f98cc63689129a6c21d2f2631a114d0862af  tests/acceptance/FEAT-001/test_shorthand_init.py
-efa2cb010f27611575bf9ee97393846814e5cdcb05cdd7c3c86c8f2008a25fcf  tests/acceptance/FEAT-001/test_static_docs.py
+978d1ca72b8b8ddc3919c0966b66930ba34e9084737e7a9398c576f646f12d67  tests/acceptance/FEAT-001/test_static_docs.py
 17365ffe36292be0e9494840ce7d9a23f56024ef402c136bb99c9759d9d381c1  tests/acceptance/FEAT-001/test_structure.py
 bf794b4b1fa02d420a244efd1d978b974b92a10c66a11f368030ae6a53b4b956  tests/acceptance/FEAT-001/test_suites.py
 e9c815a404887592202b53f7a964dbecdc1b7c8d5f3dbeb2df3a9ce2c8d85c4e  tests/acceptance/FEAT-001/test_trainable.py

@@ -32,10 +32,12 @@ def test_ac12_stored_lists_have_the_112_names_each():
 
 @pytest.mark.parametrize('name', ['numpy', 'torch'])
 def test_ac12_backend_all_lists_are_unchanged(name):
-    """AC-12: the __all__ list of each backend module is the stored copy (same names, same order)."""
+    """AC-12: the __all__ list of each backend module, with the names that are not in the stored copy removed, is the stored copy
+    (same names, same order). Names may be added; none may be removed, renamed or moved (changed by FEAT-002, section 7)."""
     import importlib
     module = importlib.import_module('ztlearn.backend.{}_backend'.format(name))
-    assert list(module.__all__) == stored_lists()[name]
+    stored = stored_lists()[name]
+    assert [n for n in module.__all__ if n in set(stored)] == stored
 
 
 FILES = sources('ztlearn/dl/layers/recurrent/*.py') + [os.path.join(ROOT, 'ztlearn', 'activations.py')]
