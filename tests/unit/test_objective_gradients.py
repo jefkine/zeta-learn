@@ -67,6 +67,10 @@ def category_pair(rng):
     return rng.uniform(0.1, 0.9, (BATCH, CLASS)), one_hot_targets(rng)
 
 
+def sparse_pair(rng):
+    return rng.randn(BATCH, CLASS), rng.randint(0, CLASS, size = BATCH)
+
+
 # class name -> data generator
 CASES = {
     'MeanSquaredError'        : normal_pair,
@@ -75,7 +79,8 @@ CASES = {
     'BinaryCrossEntropy'      : binary_pair,
     'CategoricalCrossEntropy' : category_pair,
     'KLDivergence'            : probability_pair,
-    'HuberLoss'               : huber_pair
+    'HuberLoss'               : huber_pair,
+    'SparseCategoricalCrossEntropy' : sparse_pair
 }
 
 PARAMS = [pytest.param(name, id = name) for name in sorted(KEYS)]

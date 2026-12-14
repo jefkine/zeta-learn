@@ -45,6 +45,12 @@ ztlearn.initializers module
 ztlearn.objectives module
 -------------------------
 
+The objective ``sparse_categorical_crossentropy`` (short name ``scce``, class
+``SparseCategoricalCrossEntropy``) takes logits and integer labels: logits of shape ``(N, C)`` or
+``(N, T, C)`` and labels of shape ``(N,)`` or ``(N, T)``. The model must not end in a softmax. The
+loss is the mean over the batch of the sum over the other axes. ``Trainer`` passes the labels as
+int64 arrays; every other objective still gets float labels.
+
 .. automodule:: ztlearn.objectives
     :noindex:
     :members:
