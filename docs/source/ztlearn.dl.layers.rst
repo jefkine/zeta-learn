@@ -43,6 +43,18 @@ composite, which combines its sublayers in its own ``forward``, is written the s
 A layer given to ``build_sublayer`` must not have an ``activation`` argument; put it in a ``Stack``.
 Without a ``backward`` the composite trains in the ``auto`` differentiation mode only.
 
+Normalization layers and activations
+------------------------------------
+
+``LayerNormalization`` and ``RMSNorm`` normalize over the last axis of an input of rank 2 or more, with
+parameters of shape ``(features,)`` and ``eps`` inside the square root (Ba et al., 2016, arXiv 1607.06450;
+Zhang and Sennrich, 2019, arXiv 1910.07467). ``RMSNorm`` has a gain ``gamma`` and no bias. They work in
+both differentiation modes and on both backends. ``LayerNormalization1D`` is unchanged.
+
+The activations ``GELU`` (``'gelu'``, exact form ``x * Phi(x)``; Hendrycks and Gimpel, 2016, arXiv 1606.08415)
+and ``SiLU`` (``'silu'`` and ``'swish'``, ``x * sigmoid(x)``; Elfwing et al., 2017, arXiv 1702.03118) can be
+used wherever an activation name is accepted.
+
 Submodules
 ----------
 

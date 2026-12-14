@@ -40,7 +40,9 @@ from .convolutional import ConvToeplitzMat
 
 # normalization layer(s)
 from .normalization import BatchNormalization
+from .normalization import LayerNormalization
 from .normalization import LayerNormalization1D
+from .normalization import RMSNorm
 
 # recurrent layer(s)
 from .recurrent import RNN

@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+import numbers
+
 from .base import Layer
 from ztlearn import backend as B
 
@@ -146,3 +148,121 @@ class LayerNormalization1D(Layer):
         dstd_term  = self.input_mean * B.mean(dinput_norm * self.input_mean, axis = -1, keepdims = True) * self.inv_stddev / self.std
 
         return self.inv_stddev * (dmean_term - dstd_term)
+
+
+def check_eps(eps):
+    # eps must be a finite real number greater than 0. Python and numpy real scalars are accepted;
+    # a bool (Python or numpy) is not a numbers.Real, so it is refused with the other non-numbers.
+    # The value is stored as a Python float so that it never changes the dtype of the result.
+    if isinstance(eps, bool) or not isinstance(eps, numbers.Real):
+        raise ValueError('eps must be a number greater than 0, got {!r}'.format(eps))
+
+    try:
+        value = float(eps)
+    except OverflowError:
+        value = float('inf')
+
+    if not (0 < value < float('inf')):
+        raise ValueError('eps must be a number greater than 0, got {!r}'.format(eps))
+
+    return value
+
+
+class LayerNormalization(Layer):
+
+    """
+    **Layer Normalization (last axis)**
+
+    Normalizes every vector along the last axis of an input of rank 2 or more,
+    with one gain gamma and one bias beta per feature:
+
+        mu = mean(x),  v = mean((x - mu)^2),  n = (x - mu) / sqrt(v + eps)
+        y  = gamma * n + beta
+
+    eps is inside the square root. Unlike LayerNormalization1D, gamma and beta
+    have shape (features,), so the layer works on (batch, time, features).
+
+    References:
+        [1] Layer Normalization
+            * [Jimmy Lei Ba, et. al., 2016] https://arxiv.org/abs/1607.06450
+            * [PDF] https://arxiv.org/pdf/1607.06450.pdf
+    """
+
+    def __init__(self, eps = 1e-5):
+        self.eps = check_eps(eps)
+
+    @property
+    def output_shape(self):
+        return self.input_shape
+
+    def create_parameters(self):
+        feature_shape = (self.input_shape[-1],)
+
+        self.add_parameter('gamma', B.ones(feature_shape))
+        self.add_parameter('beta',  B.zeros(feature_shape))
+
+    def forward(self, inputs, training = False):
+        mean            = B.mean(inputs, axis = -1, keepdims = True)
+        self.input_mean = inputs - mean
+        variance        = B.mean(self.input_mean * self.input_mean, axis = -1, keepdims = True)
+        self.stddev     = B.sqrt(variance + self.eps)
+        self.input_norm = self.input_mean / self.stddev
+
+        return self.gamma.value * self.input_norm + self.beta.value
+
+    def backward(self, grad):
+        dinput_norm = grad * self.gamma.value
+
+        if self.trainable:
+            axes = tuple(range(B.ndim(grad) - 1))
+
+            self.beta.grad  = B.sum(grad, axis = axes)
+            self.gamma.grad = B.sum(grad * self.input_norm, axis = axes)
+
+        return (dinput_norm - B.mean(dinput_norm, axis = -1, keepdims = True)
+                            - self.input_norm * B.mean(dinput_norm * self.input_norm, axis = -1, keepdims = True)) / self.stddev
+
+
+class RMSNorm(Layer):
+
+    """
+    **Root Mean Square Layer Normalization**
+
+    Scales every vector along the last axis of an input of rank 2 or more by its
+    root mean square, with one gain gamma per feature and no bias:
+
+        r = sqrt(mean(x^2) + eps),  n = x / r,  y = gamma * n
+
+    eps is inside the square root.
+
+    References:
+        [1] Root Mean Square Layer Normalization
+            * [Biao Zhang, Rico Sennrich, 2019] https://arxiv.org/abs/1910.07467
+            * [PDF] https://arxiv.org/pdf/1910.07467.pdf
+    """
+
+    def __init__(self, eps = 1e-6):
+        self.eps = check_eps(eps)
+
+    @property
+    def output_shape(self):
+        return self.input_shape
+
+    def create_parameters(self):
+        self.add_parameter('gamma', B.ones((self.input_shape[-1],)))
+
+    def forward(self, inputs, training = False):
+        self.rms        = B.sqrt(B.mean(inputs * inputs, axis = -1, keepdims = True) + self.eps)
+        self.input_norm = inputs / self.rms
+
+        return self.gamma.value * self.input_norm
+
+    def backward(self, grad):
+        dinput_norm = grad * self.gamma.value
+
+        if self.trainable:
+            axes = tuple(range(B.ndim(grad) - 1))
+
+            self.gamma.grad = B.sum(grad * self.input_norm, axis = axes)
+
+        return (dinput_norm - self.input_norm * B.mean(dinput_norm * self.input_norm, axis = -1, keepdims = True)) / self.rms
