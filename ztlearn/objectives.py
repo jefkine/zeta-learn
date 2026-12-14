@@ -511,6 +511,127 @@ class HuberLoss(Objective):
         return self.__class__.__name__
 
 
+class SparseCategoricalCrossEntropy(Objective):
+
+    """
+    **Sparse Categorical Cross Entropy**
+
+    Sparse Categorical Cross Entropy is the cross entropy between the softmax of
+    the  logits  and  integer class labels.  The  inputs  are  LOGITS,  the raw
+    outputs  of the last layer,  so the model must  not end in a softmax  layer
+    (use for example Dense(C) with no activation; predict then returns logits).
+    The labels are whole numbers in [0, C), one per position,  so no one-hot
+    array is needed.
+
+    With z the logits of shape (N, C) or (N, T, C), y the labels of shape (N,)
+    or (N, T), and m the row maximum of z over the last axis:
+
+        log p       = (z - m) - log(sum(exp(z - m)))   over the last axis
+        loss        = mean over the batch of the sum over the other axes of -log p[..., y]
+                    = -1/N * sum log p[n, y_n]            for (N, C) logits
+                    = -1/N * sum log p[n, t, y_nt]        for (N, T, C) logits
+        d loss / dz = (softmax(z) - onehot(y)) / N
+        accuracy    = mean over all positions of (argmax(z) == y)
+
+    Reduction: the sum is over every axis but the batch and the mean is over the
+    batch,  as in the other objectives.  For (N, T, C) logits the loss is the
+    mean over sequences of the summed token losses, which is T times the
+    per-token mean.  A label below 0 or at or above C raises IndexError, labels
+    of the wrong shape and logits that are not 2-D or 3-D raise ValueError.
+
+    References:
+        [1] Cross Entropy
+            * [Wikipedia Article] https://en.wikipedia.org/wiki/Cross_entropy
+        [2] LogSumExp
+            * [Wikipedia Article] https://en.wikipedia.org/wiki/LogSumExp
+    """
+
+    label_dtype = 'int64' # the dtype of the labels that Trainer passes in
+
+    def prepare_labels(self, predictions, targets):
+
+        """ checks the logits and labels and returns the labels as an int64 array """
+
+        if B.ndim(predictions) not in (2, 3):
+            raise ValueError('logits must be 2-D (N, C) or 3-D (N, T, C), got {} dimension(s)'.format(B.ndim(predictions)))
+
+        labels = B.asarray(targets, dtype = SparseCategoricalCrossEntropy.label_dtype)
+
+        if B.shape(labels) != B.shape(predictions)[:-1]:
+            raise ValueError('labels must have shape {} for logits of shape {}, got {}'.format(B.shape(predictions)[:-1],
+                                                                                               B.shape(predictions),
+                                                                                               B.shape(labels)))
+
+        if bool(B.any(labels < 0)) or bool(B.any(labels >= B.shape(predictions)[-1])):
+            raise IndexError('labels must be in [0, {})'.format(B.shape(predictions)[-1]))
+
+        return labels
+
+    def loss(self, predictions, targets, np_type):
+
+        """
+        Applies the SparseCategoricalCrossEntropy Loss to logits and integer labels provided
+
+        Args:
+            predictions (numpy.array): the logits, shape (N, C) or (N, T, C)
+            targets     (numpy.array): the integer labels, shape (N,) or (N, T)
+
+        Returns:
+            numpy.array: the output of SparseCategoricalCrossEntropy Loss to logits and labels
+        """
+
+        labels = self.prepare_labels(predictions, targets)
+
+        # the row maximum is taken out for safety: it is detached, so it does not change the gradient
+        shifted   = predictions - B.max(B.detach(predictions), axis = -1, keepdims = True)
+        log_probs = shifted - B.log(B.sum(B.exp(shifted), axis = -1, keepdims = True))
+        picked    = B.squeeze(B.take_along_axis(log_probs, B.expand_dims(labels, -1), axis = -1), axis = -1)
+
+        return B.divide(-B.sum(picked), B.shape(predictions)[0])
+
+    def derivative(self, predictions, targets, np_type):
+
+        """
+        Applies the SparseCategoricalCrossEntropy Derivative to logits and integer labels provided
+
+        Args:
+            predictions (numpy.array): the logits, shape (N, C) or (N, T, C)
+            targets     (numpy.array): the integer labels, shape (N,) or (N, T)
+
+        Returns:
+            numpy.array: the output of SparseCategoricalCrossEntropy Derivative: (softmax - onehot) / N
+        """
+
+        labels = self.prepare_labels(predictions, targets)
+
+        exponents = B.exp(predictions - B.max(predictions, axis = -1, keepdims = True))
+        softmax   = B.divide(exponents, B.sum(exponents, axis = -1, keepdims = True))
+        one_hot   = B.astype(B.expand_dims(labels, -1) == B.arange(B.shape(predictions)[-1]), B.dtype(predictions))
+
+        return B.divide(softmax - one_hot, B.shape(predictions)[0])
+
+    def accuracy(self, predictions, targets):
+
+        """
+        Calculates the SparseCategoricalCrossEntropy Accuracy Score given logits and labels
+
+        Args:
+            predictions (numpy.array): the logits, shape (N, C) or (N, T, C)
+            targets     (numpy.array): the integer labels, shape (N,) or (N, T)
+
+        Returns:
+            numpy.float32: the fraction of positions whose largest logit is at the label
+        """
+
+        labels = self.prepare_labels(predictions, targets)
+
+        return B.mean(B.argmax(predictions, axis = -1) == labels)
+
+    @property
+    def objective_name(self):
+        return self.__class__.__name__
+
+
 class ObjectiveFunction:
 
     _functions = {
@@ -528,7 +649,9 @@ class ObjectiveFunction:
         'bce'                         : BinaryCrossEntropy,
         'binary_crossentropy'         : BinaryCrossEntropy,
         'cce'                         : CategoricalCrossEntropy,
-        'categorical_crossentropy'    : CategoricalCrossEntropy
+        'categorical_crossentropy'    : CategoricalCrossEntropy,
+        'scce'                        : SparseCategoricalCrossEntropy,
+        'sparse_categorical_crossentropy' : SparseCategoricalCrossEntropy
     }
 
     def __init__(self, name):
@@ -539,6 +662,11 @@ class ObjectiveFunction:
     @property
     def name(self):
         return self.objective_func.objective_name
+
+    @property
+    def label_dtype(self):
+        """ the dtype name the labels must have, or None when they are converted to the float type """
+        return getattr(self.objective_func, 'label_dtype', None)
 
     def forward(self, predictions, targets, np_type = 'float32'):
         return self.objective_func.loss(predictions, targets, np_type)

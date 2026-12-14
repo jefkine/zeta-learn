@@ -1,0 +1,31 @@
+{
+  "backend": "numpy",
+  "numpy_version": "2.5.5",
+  "cpu_count": 16,
+  "results": [
+    {
+      "backend": "numpy",
+      "model": "gru",
+      "layer": "gru",
+      "truncate": null,
+      "steps": 30,
+      "input_size": 30,
+      "units": 64,
+      "batch_size": 128,
+      "dtype": "float32",
+      "diff": "manual",
+      "optimizer": "adam",
+      "repeats": 5,
+      "warmup": 1,
+      "median_ms": 11.795777012594044,
+      "min_ms": 11.385835998225957,
+      "times_ms": [
+        15.297286998247728,
+        13.950363005278632,
+        11.795777012594044,
+        11.712678999174386,
+        11.385835998225957
+      ]
+    }
+  ]
+}

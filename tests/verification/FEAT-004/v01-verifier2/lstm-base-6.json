@@ -1,0 +1,31 @@
+{
+  "backend": "numpy",
+  "numpy_version": "2.5.5",
+  "cpu_count": 16,
+  "results": [
+    {
+      "backend": "numpy",
+      "model": "lstm",
+      "layer": "lstm",
+      "truncate": null,
+      "steps": 30,
+      "input_size": 30,
+      "units": 64,
+      "batch_size": 128,
+      "dtype": "float32",
+      "diff": "manual",
+      "optimizer": "adam",
+      "repeats": 5,
+      "warmup": 1,
+      "median_ms": 12.879059999249876,
+      "min_ms": 11.783630005083978,
+      "times_ms": [
+        19.11342699895613,
+        12.879434012575075,
+        12.879059999249876,
+        12.39860599162057,
+        11.783630005083978
+      ]
+    }
+  ]
+}

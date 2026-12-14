@@ -79,7 +79,7 @@ class Trainer:
         self.require_compiled('train_on_batch')
 
         train_batch_data  = B.asarray(train_batch_data,  dtype = B.floatx())
-        train_batch_label = B.asarray(train_batch_label, dtype = B.floatx())
+        train_batch_label = B.asarray(train_batch_label, dtype = self.objective.label_dtype or B.floatx())
 
         engine = get_engine()
         try:
@@ -100,7 +100,7 @@ class Trainer:
         self.require_compiled('test_on_batch')
 
         test_batch_data  = B.asarray(test_batch_data,  dtype = B.floatx())
-        test_batch_label = B.asarray(test_batch_label, dtype = B.floatx())
+        test_batch_label = B.asarray(test_batch_label, dtype = self.objective.label_dtype or B.floatx())
 
         predictions = self.forward(test_batch_data, training = train_mode)
 

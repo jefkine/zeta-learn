@@ -1,0 +1,16 @@
+{
+ "ztlearn/autodiff/__init__.py": "a0efb55a8d665a1d3bf9be297a3eeb1fc04a0e9148b4e9c5fc6ad5db4ba9fdf0",
+ "ztlearn/autodiff/dispatch.py": "f2a3b83552de9347c1916084a12b00e5583702cea986496fa4d28825ae03167a",
+ "ztlearn/autodiff/rules.py": "16a66ad0baef602da1888873f12f618d62947cccbc7e64b2a7f5a0fbf15690b5",
+ "ztlearn/autodiff/tape.py": "1fab7f96e5fe6f89b67537dc651094e48fe65610af7286c0f8d5d6708952861c",
+ "ztlearn/autodiff/variable.py": "649a8dade90c060e9d09409522cea602152531cc203d43fe4024692c7a7491e1",
+ "ztlearn/backend/__init__.py": "64e835d2d3ce69610b1eca58308a3d1dbc325d885b7023f5cc71fc6f3a1415e1",
+ "ztlearn/backend/numpy_backend.py": "72af361d42f8fdb9a3d7dc2609f738aecd76433a3b2f41cea18878b1a14c12c9",
+ "ztlearn/backend/reference.py": "5dcdc628da4fe92cb4eb61da8d4d3fc150fe7a1b922232e66c239a311ddcc490",
+ "ztlearn/backend/torch_backend.py": "6ccc8b9c8e5d5b097739d0c3ec4cc630a0925db123ebf5f14bdb5f60bc146c1e",
+ "ztlearn/backend/torch_engine.py": "efc52dbb8d6411fdbd4ea6c5bf4adc3b9ae04cad353dedd73a339abe30dae37b",
+ "ztlearn/backend/windows.py": "4dd7da8bf9be12686d279201de552df8bef55b9d2742579c011c5cae7e1b856a",
+ "ztlearn/differentiation/__init__.py": "61fd7977cac4ff49d904ff09dce8ed8ec587597cfc010d4cf53b887579170ef4",
+ "ztlearn/differentiation/manual.py": "21f7ddf51b54fb5ec895ccb12185070fe2536171645cbe1b0cfcc0bacc3226d3",
+ "ztlearn/differentiation/tape.py": "06b7e324f4dbde77d40cbc8854727abfc39d8e1312ae03ad095ba4fcb974e036"
+}

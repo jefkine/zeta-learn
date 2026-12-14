@@ -1,7 +1,7 @@
 # acceptance-lock task=REFAC-004
 # approved-by: jefkine <jefkine@gmail.com>
-# approved-at: 2026-12-14T04:11:41+00:00
-# git-sha: 97c1770
+# approved-at: 2026-12-14T06:57:40+00:00
+# git-sha: 30df9ec
 a46c138cd02065db0c1b1f4240de7222d9ea28cf5dceaa5fd159a7f18f4aa359  docs/specifications/REFAC-004.md
 650cb211ed9277b95471813cc9e759a619e357a0192a4aebe7f5b59c4726a0c9  tests/acceptance/REFAC-004/CARRIED.md
 2223a5a1d8f4916a42bb21418b6721e04d636a4efe35596950bc865660265684  tests/acceptance/REFAC-004/MANUAL.md
@@ -9,7 +9,7 @@ a46c138cd02065db0c1b1f4240de7222d9ea28cf5dceaa5fd159a7f18f4aa359  docs/specifica
 4b7730f28267c1f737cc837ac2937c63779855769f3c2b7a3250d3865a3ae022  tests/acceptance/REFAC-004/r4common.py
 1095ec7e5efd1e6c2a145d02ba35e6b977249d590c1b705b42834fae60620ecc  tests/acceptance/REFAC-004/test_batches.py
 6bd213afd43aa16b1cfa5b948c43fc03c72c759b69e81fd6371061e7e38c92c5  tests/acceptance/REFAC-004/test_built_once.py
-8e1811310c34c09fd888ea8bf7f93e8d90cb2680e575e7ceb606454761ec93b6  tests/acceptance/REFAC-004/test_float_type.py
+3406f3e448f6f4de884894d65b80af24e824fa2a0701186748c190921182002f  tests/acceptance/REFAC-004/test_float_type.py
 57a278592f86b02a6ee7386aed9bc62272f852c5b98c0a234df1245a2a2673f1  tests/acceptance/REFAC-004/test_misc.py
 2a3d33ba0b1612720edb7a29fa3e716966cdce43687d70acdd5dae56c62b6dd8  tests/acceptance/REFAC-004/test_optimizer_step.py
 c4de313745f8a1dc62910d50482c348c87efdfd6ae956895929cf03b0f3c95c7  tests/acceptance/REFAC-004/test_random.py

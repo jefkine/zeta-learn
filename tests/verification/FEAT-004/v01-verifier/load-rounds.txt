@@ -1,0 +1,10 @@
+ 07:34:03 up 4 days, 23:04,  1 user,  load average: 2.03, 6.47, 9.59
+ 07:34:13 up 4 days, 23:04,  1 user,  load average: 2.11, 6.34, 9.51
+ 07:34:24 up 4 days, 23:05,  1 user,  load average: 2.72, 6.33, 9.47
+ 07:34:34 up 4 days, 23:05,  1 user,  load average: 3.22, 6.32, 9.43
+ 07:34:45 up 4 days, 23:05,  1 user,  load average: 3.56, 6.29, 9.39
+ 07:34:56 up 4 days, 23:05,  1 user,  load average: 3.63, 6.21, 9.33
+ 07:35:07 up 4 days, 23:05,  1 user,  load average: 3.91, 6.19, 9.29
+ 07:35:17 up 4 days, 23:06,  1 user,  load average: 3.86, 6.07, 9.20
+ 07:35:28 up 4 days, 23:06,  1 user,  load average: 4.03, 6.03, 9.16
+ 07:35:39 up 4 days, 23:06,  1 user,  load average: 4.32, 6.03, 9.12

@@ -135,6 +135,8 @@ def activation_names():
 
 def objective_names():
     from ztlearn.objectives import ObjectiveFunction
+    # FEAT-004 section 7: the two names of the sparse objective take integer labels with one axis fewer, so they are left out here (FEAT-004 AC-08 checks their float type)
+    return sorted(n for n in ObjectiveFunction._functions if n not in ('sparse_categorical_crossentropy', 'scce'))   # the return below is kept, unchanged, for the lock
     return sorted(ObjectiveFunction._functions)
 
 
