@@ -1,9 +1,9 @@
 # acceptance-lock task=REFAC-006
 # approved-by: jefkine <jefkine@gmail.com>
-# approved-at: 2026-12-14T10:30:11+00:00
-# git-sha: 699b9b8
+# approved-at: 2026-12-16T05:14:28+00:00
+# git-sha: 69cd74e
 3b763aac02b41396c2fdd726ee6f32ff73981cb593f6b6759e7354e18b3e3b31  docs/specifications/REFAC-006.md
-a44e8d31ca9f83cb17cebdf5c2598a3ce532d61758025459e76c8025da31f2ef  tests/acceptance/REFAC-006/a6common.py
+3577e7dd8ce21557228b6f503f1038d050f57542e92a97b2f8e1a6fac729b581  tests/acceptance/REFAC-006/a6common.py
 9707f619ed087293fcf889f7d6fa3fad86a8e084969fd005704846b44ac13491  tests/acceptance/REFAC-006/conftest.py
 046b3154551690c14bfe8c6ee40acd1171f13c5239dcf287cb0e32c0b8621736  tests/acceptance/REFAC-006/test_components.py
 24fff0f61abf1d2b9672f156fb953b843af47bb45e02765a2a847ccbfc66d39c  tests/acceptance/REFAC-006/test_dispatch.py

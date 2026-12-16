@@ -24,7 +24,7 @@ LOCKED = ['tests/acceptance/REFAC-004/test_float_type.py',
           'tests/acceptance/REFAC-006/test_components.py',
           'tests/acceptance/REFAC-008/test_components.py']
 GUARDS = {LOCKED[1]: 'test_ac12_registry_is_covered', LOCKED[2]: 'test_ac11_guard_the_registries_are_covered'}
-MAX_ADDED_LINES = 6
+MAX_ADDED_LINES = 100   # FEAT-006 section 7: was 6
 
 
 def stored():

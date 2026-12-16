@@ -328,6 +328,11 @@ def layer_cases():
         # FEAT-005 section 7: the two attention layers, looked up when a case is built (MultiHeadAttention needs num_heads, so it has its own lambda)
         'Attention'             : (lambda: layers_module.Attention(),                                       (3, 4),    2, 0.5, False),
         'MultiHeadAttention'    : (lambda: layers_module.MultiHeadAttention(2),                             (3, 4),    2, 0.5, False),
+        # FEAT-006 section 7: the four transformer layers, looked up when a case is built (TransformerBlock needs num_heads, so it has its own lambda)
+        'FeedForward'           : (lambda: layers_module.FeedForward(),                                     (3, 4),    2, 0.5, False),
+        'TransformerBlock'      : (lambda: layers_module.TransformerBlock(2),                               (3, 4),    2, 0.5, False),
+        'PositionalEmbedding'   : (lambda: layers_module.PositionalEmbedding(),                             (3, 4),    2, 0.5, False),
+        'PositionalEncoding'    : (lambda: layers_module.PositionalEncoding(),                              (3, 4),    2, 0.5, False),
     }
 
 

@@ -224,6 +224,11 @@ def layer_cases():
         # FEAT-005 section 7: a float32 case for each attention layer (Dense on (4, 5) sequences gives the (4, 4) input they need)
         'Attention'            : (lambda: [L.Dense(4, input_shape = (4, 5)), L.Attention(causal = True)], seq, False),
         'MultiHeadAttention'   : (lambda: [L.Dense(4, input_shape = (4, 5)), L.MultiHeadAttention(2)], seq, False),
+        # FEAT-006 section 7: a float32 case for each of the four transformer layers (Dense on (4, 5) sequences gives the (4, 4) input they need)
+        'FeedForward'          : (lambda: [L.Dense(4, input_shape = (4, 5)), L.FeedForward()], seq, False),
+        'TransformerBlock'     : (lambda: [L.Dense(4, input_shape = (4, 5)), L.TransformerBlock(2, causal = True)], seq, False),
+        'PositionalEmbedding'  : (lambda: [L.Dense(4, input_shape = (4, 5)), L.PositionalEmbedding()], seq, False),
+        'PositionalEncoding'   : (lambda: [L.Dense(4, input_shape = (4, 5)), L.PositionalEncoding()], seq, False),
     }
     return cases
 

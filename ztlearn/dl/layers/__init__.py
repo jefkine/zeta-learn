@@ -3,6 +3,7 @@
 # import packages(s)
 from . import recurrent
 from . import attention
+from . import transformer
 
 # import file(s)
 from . import base
@@ -53,6 +54,12 @@ from .recurrent import LSTM
 # attention layer(s)
 from .attention import Attention
 from .attention import MultiHeadAttention
+
+# transformer layer(s)
+from .transformer import FeedForward
+from .transformer import TransformerBlock
+from .transformer import PositionalEmbedding
+from .transformer import PositionalEncoding
 
 # container layer(s)
 from .containers import Stack

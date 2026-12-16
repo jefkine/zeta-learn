@@ -22,7 +22,7 @@ ROOT = common.ROOT
 
 LOCKED = ['tests/acceptance/REFAC-004/test_float_type.py',
           'tests/acceptance/REFAC-006/a6common.py']
-MAX_ADDED_LINES = 6
+MAX_ADDED_LINES = 100   # FEAT-006 section 7: was 6
 
 
 def stored():

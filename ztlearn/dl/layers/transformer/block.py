@@ -1,0 +1,118 @@
+# -*- coding: utf-8 -*-
+
+import numbers
+
+from ..base import Layer
+from ..core import Dropout
+from ..normalization import LayerNormalization, RMSNorm
+from ..attention import MultiHeadAttention
+from .feedforward import FeedForward, check_units, check_activation
+
+
+class TransformerBlock(Layer):
+
+    """
+    **Transformer Block**
+
+    A *pre-norm* transformer block on an input of shape ``(N, T, D)``: each of the two sub-blocks
+    normalises its input first, and its result is added back to the input (a residual connection).
+    Sublayers: ``norm_1``, ``attention`` (``MultiHeadAttention``), ``norm_2``, ``feed_forward``
+    (``FeedForward``) and, only when ``dropout > 0``, ``dropout_1`` and ``dropout_2``. The block has no
+    parameter of its own. ``normalization`` selects ``LayerNormalization`` (``'layer'``) or ``RMSNorm``
+    (``'rms'``).
+
+    Forward (``drop_1`` and ``drop_2`` are the identity when ``dropout = 0``; dropout acts only in training):
+
+    ``a = x + drop_1(attention(norm_1(x)))``
+
+    ``y = a + drop_2(feed_forward(norm_2(a)))``
+
+    With ``causal = True`` the output at a position does not depend on the input after it.
+    ``attention_weights`` is that of the ``attention`` sublayer (``None`` before the first forward pass).
+
+    Backward, for the upstream gradient ``g``:
+
+    ``g_a = g + norm_2.backward(feed_forward.backward(drop_2.backward(g)))``
+
+    ``dx  = g_a + norm_1.backward(attention.backward(drop_1.backward(g_a)))``
+
+    References:
+        [1] Attention Is All You Need
+            * [Ashish Vaswani et al., 2017] https://arxiv.org/abs/1706.03762
+            * [PDF] https://arxiv.org/pdf/1706.03762.pdf
+    """
+
+    def __init__(self, num_heads, units = None, activation = 'gelu', dropout = 0.0, causal = False, normalization = 'layer'):
+        if isinstance(num_heads, bool) or not isinstance(num_heads, numbers.Integral) or num_heads < 1:
+            raise ValueError('num_heads must be an integer of at least 1, got {!r}'.format(num_heads))
+
+        if isinstance(dropout, bool) or not isinstance(dropout, numbers.Real) or not 0 <= dropout < 1:
+            raise ValueError('dropout must be a real number with 0 <= dropout < 1, got {!r}'.format(dropout))
+
+        if not isinstance(causal, bool):
+            raise ValueError('causal must be a bool, got {!r}'.format(causal))
+
+        if not isinstance(normalization, str) or normalization not in ('layer', 'rms'):
+            raise ValueError("normalization must be 'layer' or 'rms', got {!r}".format(normalization))
+
+        self.num_heads     = int(num_heads)
+        self.units         = check_units(units)
+        self.activation    = check_activation(activation)
+        self.dropout       = float(dropout)
+        self.causal        = causal
+        self.normalization = normalization
+
+        self.dropout_1_layer = None
+        self.dropout_2_layer = None
+        self.attention_layer = None
+
+    @property
+    def attention_weights(self):
+        return self.attention_layer.attention_weights if self.attention_layer is not None else None
+
+    def create_parameters(self):
+        if len(self.input_shape) != 2:
+            raise ValueError('input_shape must have length 2 (time, features), got {!r}'.format(self.input_shape))
+
+        if self.input_shape[-1] % self.num_heads != 0:
+            raise ValueError('num_heads ({}) must divide the number of features ({})'.format(self.num_heads, self.input_shape[-1]))
+
+        norm_class = LayerNormalization if self.normalization == 'layer' else RMSNorm
+
+        self.dropout_1_layer = None
+        self.dropout_2_layer = None
+
+        self.norm_1_layer       = self.build_sublayer('norm_1', norm_class(), self.input_shape)
+        self.attention_layer    = self.build_sublayer('attention', MultiHeadAttention(self.num_heads, causal = self.causal), self.input_shape)
+        self.norm_2_layer       = self.build_sublayer('norm_2', norm_class(), self.input_shape)
+        self.feed_forward_layer = self.build_sublayer('feed_forward', FeedForward(self.units, self.activation), self.input_shape)
+
+        if self.dropout > 0:
+            self.dropout_1_layer = self.build_sublayer('dropout_1', Dropout(self.dropout), self.input_shape)
+            self.dropout_2_layer = self.build_sublayer('dropout_2', Dropout(self.dropout), self.input_shape)
+
+    def forward(self, inputs, training = False):
+        branch = self.attention_layer.forward(self.norm_1_layer.forward(inputs, training), training)
+        if self.dropout_1_layer is not None:
+            branch = self.dropout_1_layer.forward(branch, training)
+
+        middle = inputs + branch
+
+        branch = self.feed_forward_layer.forward(self.norm_2_layer.forward(middle, training), training)
+        if self.dropout_2_layer is not None:
+            branch = self.dropout_2_layer.forward(branch, training)
+
+        return middle + branch
+
+    def backward(self, grad):
+        branch = grad
+        if self.dropout_2_layer is not None:
+            branch = self.dropout_2_layer.backward(branch)
+
+        grad_middle = grad + self.norm_2_layer.backward(self.feed_forward_layer.backward(branch))
+
+        branch = grad_middle
+        if self.dropout_1_layer is not None:
+            branch = self.dropout_1_layer.backward(branch)
+
+        return grad_middle + self.norm_1_layer.backward(self.attention_layer.backward(branch))
