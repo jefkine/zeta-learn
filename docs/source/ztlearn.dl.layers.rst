@@ -8,6 +8,7 @@ Subpackages
 
     ztlearn.dl.layers.attention
     ztlearn.dl.layers.recurrent
+    ztlearn.dl.layers.transformer
 
 Composite layers
 ----------------
