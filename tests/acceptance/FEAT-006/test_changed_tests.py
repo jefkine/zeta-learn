@@ -111,13 +111,11 @@ def test_ac15_no_existing_line_was_removed_or_altered_in_a_guard_file(path):
 
 @pytest.mark.parametrize('path', GUARDS)
 def test_ac15_every_inserted_line_names_feat_006_or_one_of_the_four_classes(path):
-    """AC-15: the guard file differs from 69cd74e (it gained lines), every inserted line names FEAT-006 or one of FeedForward, TransformerBlock, PositionalEmbedding, PositionalEncoding, and together they name FEAT-006 and each class as a quoted case name. There is no cap on the number of inserted lines."""
+    """AC-15: the guard file differs from 69cd74e (it gained lines), and the inserted lines together name FEAT-006 and each of FeedForward, TransformerBlock, PositionalEmbedding, PositionalEncoding as a quoted case name. There is no cap on the number of inserted lines, and lines inserted by later tasks are tolerated, so the check that every inserted line names FEAT-006 or one of the four classes was removed (FEAT-009 section 7)."""
     text = read(path)
     assert sha(text) != stored()[path]['sha256'], 'the file is unchanged'
     _, added = diff(stored()[path]['lines'], text)
     assert added
-    stray = [l for l in added if 'FEAT-006' not in l and not any(re.search(r'(?<![A-Za-z0-9_])' + c + r'(?![A-Za-z0-9_])', l) for c in common.NEW_CLASSES)]
-    assert stray == [], stray
     joined = '\n'.join(added)
     assert 'FEAT-006' in joined
     for name in common.NEW_CLASSES:

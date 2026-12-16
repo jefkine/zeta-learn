@@ -2,7 +2,7 @@ ztlearn.dl.layers.transformer package
 =====================================
 
 The package holds the pieces that turn self-attention into a transformer: ``FeedForward``,
-``TransformerBlock``, ``PositionalEmbedding`` and ``PositionalEncoding``. All four take an input of
+``TransformerBlock``, ``MixtureOfExperts``, ``PositionalEmbedding`` and ``PositionalEncoding``. All five take an input of
 shape ``(batch, time, features)`` and give back the same shape.
 
 ``FeedForward`` is the position-wise network ``output(activation(hidden(x)))``: two ``Dense`` sublayers
@@ -34,6 +34,22 @@ parameter, any pass up to ``max_length`` long). ``PositionalEncoding`` adds the 
     model.add(TransformerBlock(2, causal = True))
     model.add(Dense(vocabulary))
 
+``MixtureOfExperts`` replaces the feed-forward network by several of them (the experts) and a gate that
+weights them per position. Its sublayers are ``gate`` (``Dense(num_experts)``) and ``expert_0`` ...
+``expert_<E-1>`` (each a ``FeedForward``). The output is ``sum_i w[i] * expert_i(x)`` with ``w`` the softmax
+of the gate scores. With ``top_k = k`` only the ``k`` experts with the largest scores at a position get a
+weight (the softmax is taken over those ``k``, the lower index first on a tie) and the others get exactly 0;
+the choice of the kept set is a constant and gets no gradient. ``gate_weights`` holds the weights of the last
+forward pass as a plain array of shape ``(..., num_experts)`` (``None`` before the first pass), which shows
+which experts are used. Every expert is computed for every position; sparse dispatch and a load-balancing
+loss are left out.
+
+``TransformerBlock`` takes a ``feed_forward`` argument: a layer instance that is used as the sublayer
+``feed_forward`` in place of the default ``FeedForward``. It must keep the input shape, and ``units`` and
+``activation`` of the block must then be left at their defaults::
+
+    block = TransformerBlock(4, causal = True, feed_forward = MixtureOfExperts(8, top_k = 2))
+
 Submodules
 ----------
 
@@ -49,6 +65,14 @@ ztlearn.dl.layers.transformer.block module
 ------------------------------------------
 
 .. automodule:: ztlearn.dl.layers.transformer.block
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
+ztlearn.dl.layers.transformer.mixture module
+--------------------------------------------
+
+.. automodule:: ztlearn.dl.layers.transformer.mixture
     :members:
     :undoc-members:
     :show-inheritance:

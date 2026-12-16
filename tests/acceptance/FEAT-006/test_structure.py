@@ -41,12 +41,12 @@ def test_ac01_the_class_is_an_exported_layer_subclass_in_the_new_package(name):
 
 
 def test_ac01_constructor_signatures_and_defaults():
-    """AC-01: FeedForward(units = None, activation = 'gelu'); TransformerBlock(num_heads, units = None, activation = 'gelu', dropout = 0.0, causal = False, normalization = 'layer'); PositionalEmbedding(max_length = None); PositionalEncoding(): exactly these parameters and defaults, no input_shape."""
+    """AC-01: FeedForward(units = None, activation = 'gelu'); TransformerBlock(num_heads, units = None, activation = 'gelu', dropout = 0.0, causal = False, normalization = 'layer', feed_forward = None) (the last argument added by FEAT-009); PositionalEmbedding(max_length = None); PositionalEncoding(): exactly these parameters and defaults, no input_shape."""
     from ztlearn.dl.layers import FeedForward, TransformerBlock, PositionalEmbedding, PositionalEncoding
     empty = inspect.Parameter.empty
     expected = {FeedForward: [('units', None), ('activation', 'gelu')],
                 TransformerBlock: [('num_heads', empty), ('units', None), ('activation', 'gelu'), ('dropout', 0.0), ('causal', False),
-                                   ('normalization', 'layer')],
+                                   ('normalization', 'layer'), ('feed_forward', None)],
                 PositionalEmbedding: [('max_length', None)],
                 PositionalEncoding: []}
     for cls, want in expected.items():

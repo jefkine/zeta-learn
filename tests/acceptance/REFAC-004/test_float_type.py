@@ -229,6 +229,8 @@ def layer_cases():
         'TransformerBlock'     : (lambda: [L.Dense(4, input_shape = (4, 5)), L.TransformerBlock(2, causal = True)], seq, False),
         'PositionalEmbedding'  : (lambda: [L.Dense(4, input_shape = (4, 5)), L.PositionalEmbedding()], seq, False),
         'PositionalEncoding'   : (lambda: [L.Dense(4, input_shape = (4, 5)), L.PositionalEncoding()], seq, False),
+        # FEAT-009 section 7: a float32 case for MixtureOfExperts (top_k = 2 of 3 experts)
+        'MixtureOfExperts'     : (lambda: [L.Dense(4, input_shape = (4, 5)), L.MixtureOfExperts(3, top_k = 2)], seq, False),
     }
     return cases
 

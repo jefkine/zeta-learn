@@ -17,7 +17,7 @@ class TransformerBlock(Layer):
     A *pre-norm* transformer block on an input of shape ``(N, T, D)``: each of the two sub-blocks
     normalises its input first, and its result is added back to the input (a residual connection).
     Sublayers: ``norm_1``, ``attention`` (``MultiHeadAttention``), ``norm_2``, ``feed_forward``
-    (``FeedForward``) and, only when ``dropout > 0``, ``dropout_1`` and ``dropout_2``. The block has no
+    (``FeedForward``, or the layer given as ``feed_forward``) and, only when ``dropout > 0``, ``dropout_1`` and ``dropout_2``. The block has no
     parameter of its own. ``normalization`` selects ``LayerNormalization`` (``'layer'``) or ``RMSNorm``
     (``'rms'``).
 
@@ -29,6 +29,11 @@ class TransformerBlock(Layer):
 
     With ``causal = True`` the output at a position does not depend on the input after it.
     ``attention_weights`` is that of the ``attention`` sublayer (``None`` before the first forward pass).
+
+    ``feed_forward`` may be a layer instance (not yet built and not part of another layer), for example
+    ``MixtureOfExperts(8, top_k = 2)``. It becomes the sublayer ``feed_forward`` in place of the default
+    ``FeedForward(units, activation)``, so ``units`` and ``activation`` must then be left at their defaults.
+    Its ``output_shape`` must equal the block's input shape, and in ``manual`` mode it needs a ``backward``.
 
     Backward, for the upstream gradient ``g``:
 
@@ -42,7 +47,7 @@ class TransformerBlock(Layer):
             * [PDF] https://arxiv.org/pdf/1706.03762.pdf
     """
 
-    def __init__(self, num_heads, units = None, activation = 'gelu', dropout = 0.0, causal = False, normalization = 'layer'):
+    def __init__(self, num_heads, units = None, activation = 'gelu', dropout = 0.0, causal = False, normalization = 'layer', feed_forward = None):
         if isinstance(num_heads, bool) or not isinstance(num_heads, numbers.Integral) or num_heads < 1:
             raise ValueError('num_heads must be an integer of at least 1, got {!r}'.format(num_heads))
 
@@ -55,12 +60,23 @@ class TransformerBlock(Layer):
         if not isinstance(normalization, str) or normalization not in ('layer', 'rms'):
             raise ValueError("normalization must be 'layer' or 'rms', got {!r}".format(normalization))
 
+        if feed_forward is not None:
+            if not isinstance(feed_forward, Layer):
+                raise ValueError('feed_forward must be None or a Layer instance, got {!r}'.format(feed_forward))
+
+            if units is not None:
+                raise ValueError('units must be None when feed_forward is given, got {!r}'.format(units))
+
+            if activation != 'gelu':
+                raise ValueError("activation must be 'gelu' when feed_forward is given, got {!r}".format(activation))
+
         self.num_heads     = int(num_heads)
         self.units         = check_units(units)
         self.activation    = check_activation(activation)
         self.dropout       = float(dropout)
         self.causal        = causal
         self.normalization = normalization
+        self.feed_forward  = feed_forward
 
         self.dropout_1_layer = None
         self.dropout_2_layer = None
@@ -85,7 +101,11 @@ class TransformerBlock(Layer):
         self.norm_1_layer       = self.build_sublayer('norm_1', norm_class(), self.input_shape)
         self.attention_layer    = self.build_sublayer('attention', MultiHeadAttention(self.num_heads, causal = self.causal), self.input_shape)
         self.norm_2_layer       = self.build_sublayer('norm_2', norm_class(), self.input_shape)
-        self.feed_forward_layer = self.build_sublayer('feed_forward', FeedForward(self.units, self.activation), self.input_shape)
+        network                 = self.feed_forward if self.feed_forward is not None else FeedForward(self.units, self.activation)
+        self.feed_forward_layer = self.build_sublayer('feed_forward', network, self.input_shape)
+
+        if tuple(self.feed_forward_layer.output_shape) != tuple(self.input_shape):
+            raise ValueError('feed_forward must keep the input shape {}, its output_shape is {}'.format(tuple(self.input_shape), tuple(self.feed_forward_layer.output_shape)))
 
         if self.dropout > 0:
             self.dropout_1_layer = self.build_sublayer('dropout_1', Dropout(self.dropout), self.input_shape)

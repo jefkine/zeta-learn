@@ -1,7 +1,7 @@
 # acceptance-lock task=FEAT-006
 # approved-by: jefkine <jefkine@gmail.com>
-# approved-at: 2026-12-16T07:41:31+00:00
-# git-sha: bafcd41
+# approved-at: 2026-12-16T14:05:15+00:00
+# git-sha: 5acfb2a
 fd5a9e5555730fe31b95f451482fa6d5ac21a842ff3e184bb1302e0c2feaee4e  docs/specifications/FEAT-006.md
 42291766bd2e674b5234e063dfee0b453f032da6ce2cf28309290bddb547f1ef  tests/acceptance/FEAT-006/MANUAL.md
 f497dc3f201ed158838bc01b53ed44e0d68a659d92996f4034a54ec5f0179ef8  tests/acceptance/FEAT-006/backend_all_69cd74e.json
@@ -11,7 +11,7 @@ f497dc3f201ed158838bc01b53ed44e0d68a659d92996f4034a54ec5f0179ef8  tests/acceptan
 b10d5bcafd91dff527f1350bb843e84c3f78823b900598cdedd15028e2a2ac98  tests/acceptance/FEAT-006/layers_init_69cd74e.json
 8c2022b9a827e7c768b35d4806f56f658f76b1ddc9cded85491cfb2db65c16e2  tests/acceptance/FEAT-006/locked_files_69cd74e.json
 7f5466c6f38f3c06983ce003e8e8cd488fb09cd52863e01a3f77e7f6e754f572  tests/acceptance/FEAT-006/test_block.py
-897afe4eb093058bcc570f8d3bdc052ae2633d08449c1f59fc35121c29a163e3  tests/acceptance/FEAT-006/test_changed_tests.py
+10abb75f38cf1fc6f0de522a45dd2b8b5c25bc37de645b5ef50b80ebce553c49  tests/acceptance/FEAT-006/test_changed_tests.py
 26a55e114bc975759516c54129f3bb844122d049a821a26576cbe9b77b06669d  tests/acceptance/FEAT-006/test_feedforward.py
 3f95fc0a9d1cd8216e94b8bd912a092990537a0e7f4907b39e6f92c86d54bd6f  tests/acceptance/FEAT-006/test_model.py
 d382278d6a0fb620c985638daecee42793ebca32e110ee0df55c2436eafc54e4  tests/acceptance/FEAT-006/test_modes.py
@@ -19,6 +19,6 @@ d382278d6a0fb620c985638daecee42793ebca32e110ee0df55c2436eafc54e4  tests/acceptan
 4ff14e7a885956796e176537aed13be58691060b0bc6d079a6cdccbb03a55520  tests/acceptance/FEAT-006/test_positional.py
 3c16e5a0f64ceddc673f299e14e298b910a028729397f87570a06b2146817580  tests/acceptance/FEAT-006/test_properties.py
 8742b7924711ed02b761f315493acedbd2a9ba45a0b5fa47a7e2ca3ac49dcf1e  tests/acceptance/FEAT-006/test_static_docs.py
-41ecb2a5fec33ef6b7318459c622182de93ec713a48aa059fdc0b7ef88f375e0  tests/acceptance/FEAT-006/test_structure.py
+e83c10f02980da23e8ef5a102cf5bb47cb015eca41defb5ba500dba15016df95  tests/acceptance/FEAT-006/test_structure.py
 4d298ee8416a3486922974db72833be056fee7e7270f7bdb660026f91790f216  tests/acceptance/FEAT-006/test_suites.py
 e539ef8a5a87c5a80088e3408061b287e250a7a77a677c19a746909ab29063ee  tests/acceptance/FEAT-006/tree_digests_69cd74e.json

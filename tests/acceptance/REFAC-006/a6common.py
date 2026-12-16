@@ -333,6 +333,8 @@ def layer_cases():
         'TransformerBlock'      : (lambda: layers_module.TransformerBlock(2),                               (3, 4),    2, 0.5, False),
         'PositionalEmbedding'   : (lambda: layers_module.PositionalEmbedding(),                             (3, 4),    2, 0.5, False),
         'PositionalEncoding'    : (lambda: layers_module.PositionalEncoding(),                              (3, 4),    2, 0.5, False),
+        # FEAT-009 section 7: MixtureOfExperts, looked up when a case is built; top_k = None (every expert kept, no tie in a kept set)
+        'MixtureOfExperts'      : (lambda: layers_module.MixtureOfExperts(3),                               (3, 4),    2, 0.5, False),
     }
 
 
