@@ -58,6 +58,7 @@ from .attention import MultiHeadAttention
 # transformer layer(s)
 from .transformer import FeedForward
 from .transformer import TransformerBlock
+from .transformer import MixtureOfExperts
 from .transformer import PositionalEmbedding
 from .transformer import PositionalEncoding
 
