@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 
+import math
 import numbers
 
 from ztlearn import backend as B
@@ -74,3 +75,45 @@ def next_token_pairs(tokens, length, step = 1):
     y     = [values[i * step + 1 : i * step + length + 1] for i in range(count)]
 
     return B.to_numpy(B.asarray(x, dtype = 'int64')), B.to_numpy(B.asarray(y, dtype = 'int64'))
+
+
+def real_loss(name, value):
+    """ the value as a Python float, or a ValueError naming the argument (a 0-d backend array counts as a number) """
+
+    if hasattr(value, 'shape') and len(value.shape) == 0:
+        value = B.tolist(value)
+
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        raise ValueError('{} must be a real number, got {!r}'.format(name, value))
+
+    if value != value: # nan (math.isnan overflows on a huge integer)
+        raise ValueError('{} must not be nan'.format(name))
+
+    return value
+
+
+def perplexity(loss, length = 1):
+    """
+    Perplexity of a loss that was summed over ``length`` tokens: ``exp(loss / length)``, the exponential of the loss per
+    token. ``loss`` is a real number, or a list or tuple of them (a list is returned); ``length`` is an integer of at
+    least 1. A perplexity of k is the uncertainty of a fair choice among k characters. A result too large for a float is ``inf``.
+    """
+
+    if isinstance(length, bool) or not isinstance(length, numbers.Integral) or length < 1:
+        raise ValueError('length must be an integer of at least 1, got {!r}'.format(length))
+
+    length = int(length)
+
+    if isinstance(loss, (list, tuple)):
+        values = [real_loss('loss', value) for value in loss]
+    else:
+        values = [real_loss('loss', loss)]
+
+    results = []
+    for value in values:
+        try:
+            results.append(math.exp(value / length))
+        except OverflowError: # value / length or the exponential is too large for a float
+            results.append(math.inf if value > 0 else 0.0)
+
+    return results if isinstance(loss, (list, tuple)) else results[0]

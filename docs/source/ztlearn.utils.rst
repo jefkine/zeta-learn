@@ -12,6 +12,20 @@ list of ids and ``decode`` turns a list, numpy array or backend array of ids bac
 length, step = 1)`` cuts a token sequence into windows ``x`` and the same windows shifted by one token ``y``,
 the training pairs of a language model such as ``GPT``.
 
+``perplexity(loss, length = 1)`` turns a loss into perplexity, ``exp(loss / length)``. The objective of a language model
+(``sparse_categorical_crossentropy``) gives a loss that is a sum over the tokens of a sequence, so ``fit`` reports a number
+that grows with the sequence length. Dividing it by the sequence length ``length`` gives the loss per token, and the
+exponential of the loss per token is the perplexity: a perplexity of ``k`` is the uncertainty of a fair choice among ``k``
+characters (``1`` is a certain guess, the vocabulary size is a blind one). ``loss`` may be one number or a list of numbers,
+as in the statistics returned by ``fit``.
+
+The example ``examples/text/shakespeare/shakespeare_gpt.py`` trains a character-level ``GPT`` on the Shakespeare text of
+``ztlearn/datasets/text/``, prints the loss per token and the validation perplexity after each epoch, and prints generated
+text. Run it from its own directory, with options such as ``--epochs`` or ``--length`` (``--help`` lists them)::
+
+    cd examples/text/shakespeare
+    ../../../.venv/bin/python shakespeare_gpt.py --epochs 5 --generate 300
+
 ztlearn.utils.conv\_utils module
 --------------------------------
 
