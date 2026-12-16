@@ -3,6 +3,7 @@
 # import file(s)
 from . import data_utils
 from . import text_utils
+from . import tokenizer
 from . import plot_utils
 from . import conv_utils
 from . import im2col_utils
@@ -41,6 +42,10 @@ from .text_utils import get_sentence_tokens
 from .text_utils import gen_char_sequence_xtym
 from .text_utils import gen_char_sequence_xtyt
 
+# import from tokenizer.py
+from .tokenizer import CharTokenizer
+from .tokenizer import next_token_pairs
+
 # import from plot_utils.py
 from .plot_utils import plot_pca
 from .plot_utils import plot_kmeans
@@ -78,6 +83,9 @@ __all__ = [
             'gen_mult_sequence_xtyt','gen_mult_sequence_xtym',
 
             # From text_utils.py -- import nothing
+
+            # From tokenizer.py
+            'CharTokenizer','next_token_pairs',
 
             # From plot_utils.py
             'plot_metric','plot_kmeans','plot_pca','plot_regression_results',
