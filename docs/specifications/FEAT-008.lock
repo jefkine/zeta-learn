@@ -1,0 +1,17 @@
+# acceptance-lock task=FEAT-008
+# approved-by: jefkine <jefkine@gmail.com>
+# approved-at: 2026-12-16T10:06:29+00:00
+# git-sha: 88a3e4a
+eab225fab57c2cac2ab484118f2b0088d991aa5ab021fc63ace4f4cf651543ef  docs/specifications/FEAT-008.md
+1240cd9fe59de56717f0a5345d1c59ca6b6e9510d5bb281c45e46d0e17e228c1  tests/acceptance/FEAT-008/MANUAL.md
+f497dc3f201ed158838bc01b53ed44e0d68a659d92996f4034a54ec5f0179ef8  tests/acceptance/FEAT-008/backend_all_88a3e4a.json
+cdd86d4c1efea171d5c957bf79fd3d10d3a6bbab0f2c7cac4798536821ceffe2  tests/acceptance/FEAT-008/conftest.py
+6b508b3ab58660d4cef74dc5be9cc0fd5aaee8460d8ac68a247b873075478bce  tests/acceptance/FEAT-008/examples_88a3e4a.json
+bc27b6db3379165a0c6d43f0f027c5e1eda75fa2ce70ef5b91b5ddda5724ebcd  tests/acceptance/FEAT-008/f8common.py
+daf3a3b7d3df78a5350b66a907a63cc369782567da9901eb02782d0dc70b3460  tests/acceptance/FEAT-008/gen_stored.py
+c13287996c34115f3d0302dea58a5b867f2ca6576638a0ec3eb9c13d7214bb80  tests/acceptance/FEAT-008/test_example_errors.py
+c95bdea17bd9c4d45f39fb8fcacf553ac51e23dc5af8b152d32d72676c920330  tests/acceptance/FEAT-008/test_example_run.py
+b5a6c13c310f02b5e76a9a4c98998716cdc78d6a6a5766fec35228751582ead9  tests/acceptance/FEAT-008/test_perplexity.py
+3a33b3caabe93ee4c9018c6cf482f88ae40eb9b1c85f174f883ad0a3df964799  tests/acceptance/FEAT-008/test_static_docs.py
+3bb1f862623acf8fe5e4f5b60a0b61bfa8a229d8789765055e9fd09f044041bb  tests/acceptance/FEAT-008/test_suites.py
+c218ec764676403ac768940405014946c0a549a364f72c3a0b116af03dea6deb  tests/acceptance/FEAT-008/utils_all_88a3e4a.json

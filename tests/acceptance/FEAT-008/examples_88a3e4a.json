@@ -1,0 +1,5 @@
+{
+ "examples/text/shakespeare/shakespeare_gru.py": "0f58f414d66f024a560f3a4fcb98633333d80df195b3195df75c87b30904d2c9",
+ "examples/text/shakespeare/shakespeare_lstm.py": "45c58f27049e291072e031b08c6073962d1a0d6b52bff2d717f561a288cdcf56",
+ "examples/text/shakespeare/shakespeare_rnn.py": "3f253595367f91db27ccdb411b2f47c8b7d4918dd02b74bda2de12eb79e50143"
+}

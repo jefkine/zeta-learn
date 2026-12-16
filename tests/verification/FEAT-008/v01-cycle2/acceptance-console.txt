@@ -1,0 +1,5 @@
+== [acceptance] /home/jefkine/Desktop/Projects/zeta-learn-upgrade/zeta-learn/.venv/bin/python -m pytest tests/acceptance/FEAT-008 -q
+........................................................................ [ 74%]
+.........................                                                [100%]
+97 passed in 2488.47s (0:41:28)
+   PASSED  (log: .work/FEAT-008/evidence/20261216T120544Z-verifier-acceptance.log)

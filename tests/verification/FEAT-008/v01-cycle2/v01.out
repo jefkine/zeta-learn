@@ -1,0 +1,65 @@
+shakespeare gpt: chars=200000 vocab=62 train_windows=22492 valid_windows=312 parameters=112190
+
+START: Wed, 16 Dec 2026 12:00:14
+
+Computing: [#############################################] 100% 
+
+FINISH: Wed, 16 Dec 2026 12:00:46
+
+TIMER: fit operation took: 0:00:32 (h:mm:ss) to complete.
+
+epoch 1/5: train loss/token 2.4086 | valid loss/token 2.1589 | valid perplexity 8.66
+
+START: Wed, 16 Dec 2026 12:00:46
+
+Computing: [#############################################] 100% 
+
+FINISH: Wed, 16 Dec 2026 12:01:20
+
+TIMER: fit operation took: 0:00:34 (h:mm:ss) to complete.
+
+epoch 2/5: train loss/token 1.8056 | valid loss/token 1.9005 | valid perplexity 6.69
+
+START: Wed, 16 Dec 2026 12:01:20
+
+Computing: [#############################################] 100% 
+
+FINISH: Wed, 16 Dec 2026 12:01:56
+
+TIMER: fit operation took: 0:00:35 (h:mm:ss) to complete.
+
+epoch 3/5: train loss/token 1.6116 | valid loss/token 1.8028 | valid perplexity 6.07
+
+START: Wed, 16 Dec 2026 12:01:56
+
+Computing: [#############################################] 100% 
+
+FINISH: Wed, 16 Dec 2026 12:02:32
+
+TIMER: fit operation took: 0:00:36 (h:mm:ss) to complete.
+
+epoch 4/5: train loss/token 1.5239 | valid loss/token 1.7836 | valid perplexity 5.95
+
+START: Wed, 16 Dec 2026 12:02:32
+
+Computing: [#############################################] 100% 
+
+FINISH: Wed, 16 Dec 2026 12:03:10
+
+TIMER: fit operation took: 0:00:37 (h:mm:ss) to complete.
+
+epoch 5/5: train loss/token 1.4664 | valid loss/token 1.7535 | valid perplexity 5.77
+--- generated ---
+ROMEO:
+But his triban's the surfe way:
+This you were spoke upon him as thither!
+
+GLOUCESTER:
+Faith by this tribune the nobles! Away,
+The way kne that his the tribune as aptience in their
+cause, as the gods.
+
+LADY ANNE:
+You are yet not their banisherr! The
+Conspirators them taing termiss own thee, and wort
+--- end ---
