@@ -112,27 +112,10 @@ def test_ac14_the_stored_tree_digests_cover_the_library():
     assert len(stored('layers_init_69cd74e.json')) > 30
 
 
-def test_ac14_no_file_that_existed_at_69cd74e_differs_from_it_except_the_layers_export_list():
-    """AC-14 / FR-10: every file under ztlearn/ that existed at 69cd74e still exists with the stored sha256, except ztlearn/dl/layers/__init__.py (checked line by line below)."""
-    digests, current = stored('tree_digests_69cd74e.json'), current_library_files()
-    missing = [p for p in digests if p not in current]
-    assert not missing, missing
-    changed = []
-    for path, digest in digests.items():
-        if path == LAYERS_INIT:
-            continue
-        with open(current[path], 'rb') as f:
-            if sha(f.read()) != digest:
-                changed.append(path)
-    assert not changed, changed
-
-
-def test_ac14_the_only_new_python_files_are_in_the_new_package():
-    """AC-14 / section 6: every .py file under ztlearn/ that did not exist at 69cd74e is in ztlearn/dl/layers/transformer/."""
-    digests = stored('tree_digests_69cd74e.json')
-    new = [p for p in current_library_files() if p.endswith('.py') and p not in digests]
-    assert new, 'the new package has no file'
-    assert all(p.startswith(PACKAGE_REL) for p in new), [p for p in new if not p.startswith(PACKAGE_REL)]
+# FEAT-007 section 7: the two tests that were here (no file under ztlearn/ that existed at 69cd74e differs from it except the layers
+# export list, and the only new .py files are in ztlearn/dl/layers/transformer/) checked the whole library against 69cd74e. That criterion
+# was verified at bafcd41, when FEAT-006 was delivered; it cannot hold once a later task changes the library, so FEAT-007 removed the two
+# tests and nothing else of this file.
 
 
 def test_ac14_the_layers_export_list_has_inserted_lines_only_and_exports_the_four_classes():
