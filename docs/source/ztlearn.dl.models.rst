@@ -21,6 +21,15 @@ divided by ``temperature``, using the backend generator (``B.seed``); ``top_k`` 
 logits. Once the sequence is longer than ``max_length`` the context window slides: each step reads the last
 ``max_length`` tokens. The two integer decisions of ``generate`` live in ``decisions.py``.
 
+``GPT`` can build its blocks with a mixture of experts. ``num_experts = None`` (the default) gives plain feed-forward
+blocks. With ``num_experts = E`` each block uses a ``MixtureOfExperts`` of ``E`` experts in place of the feed-forward
+network, and ``units`` and ``activation`` configure each expert. ``expert_top_k`` (``None``: every expert contributes)
+keeps only the ``expert_top_k`` best-scored experts per position; it needs ``num_experts`` and is at most
+``num_experts``. It is not called ``top_k`` because ``generate`` has a ``top_k`` with another meaning (sampling among the
+most likely tokens)::
+
+    model = GPT(vocab_size, 64, 64, 2, 4, num_experts = 4, expert_top_k = 2)
+
 ztlearn.dl.models.decisions module
 ----------------------------------
 
