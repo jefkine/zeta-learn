@@ -11,7 +11,28 @@ def check_shape(input_shape):
         raise ValueError('input_shape must have length 2 (time, features), got {!r}'.format(input_shape))
 
 
-class PositionalEmbedding(Layer):
+class IncrementalPositions(object):
+
+    """ the incremental mode of a position layer: ``cached_length`` is None when it is off, else the number of positions seen """
+
+    cached_length = None
+
+    def start_cache(self):
+        """ turn the incremental mode on with no position seen """
+
+        self.cached_length = 0
+
+    def stop_cache(self):
+        """ turn the incremental mode off """
+
+        self.cached_length = None
+
+    def check_backward(self):
+        if self.cached_length is not None:
+            raise RuntimeError('backward is not available while the cache is on (start_cache() was called): the incremental mode is for inference')
+
+
+class PositionalEmbedding(IncrementalPositions, Layer):
 
     """
     **Learned Positional Embedding**
@@ -21,6 +42,11 @@ class PositionalEmbedding(Layer):
     ``L = max_length`` (or ``T`` at build when ``max_length`` is ``None``), and is drawn by the model's
     initializer like the table of ``Embedding``. A pass may have any length ``T'`` from 1 to ``L``; a longer
     one raises ``ValueError``.
+
+    After ``start_cache()`` the layer is in incremental mode (inference only): each ``forward`` of ``t`` positions
+    adds the rows ``L .. L + t - 1`` of the table, where ``L`` is ``cached_length``, the number of positions seen since
+    ``start_cache()`` (``None`` when the mode is off), and ``cached_length`` becomes ``L + t``. ``stop_cache()`` turns
+    the mode off; ``backward`` raises ``RuntimeError`` while it is on.
 
     Forward:  ``y[n, t, :] = x[n, t, :] + weights[t, :]``
 
@@ -56,27 +82,33 @@ class PositionalEmbedding(Layer):
         if table_length < length:
             raise ValueError('max_length ({}) must not be smaller than the sequence length ({})'.format(table_length, length))
 
-        self.table_length = table_length
+        self.cached_length = None
+        self.table_length  = table_length
         self.add_parameter('weights', self.initial_weights((table_length, features)))
 
     def forward(self, inputs, training = False):
         length = inputs.shape[1]
-        if length > self.table_length:
-            raise ValueError('sequence length ({}) is longer than max_length ({})'.format(length, self.table_length))
+        seen   = 0 if self.cached_length is None else self.cached_length
+        if seen + length > self.table_length:
+            raise ValueError('sequence length ({}) is longer than max_length ({})'.format(seen + length, self.table_length))
 
-        # the rows 0 .. length - 1 of the table
-        self.positions = B.arange(length, dtype = 'int64')
+        # the rows seen .. seen + length - 1 of the table (0 .. length - 1 when the mode is off)
+        self.positions = B.arange(seen + length, dtype = 'int64')[seen:]
+        if self.cached_length is not None:
+            self.cached_length = seen + length
 
         return inputs + B.embedding_lookup(self.weights.value, self.positions)
 
     def backward(self, grad):
+        self.check_backward()
+
         if self.trainable:
             self.weights.grad = B.embedding_backward(B.sum(grad, axis = 0), self.positions, self.table_length)
 
         return grad
 
 
-class PositionalEncoding(Layer):
+class PositionalEncoding(IncrementalPositions, Layer):
 
     """
     **Sinusoidal Positional Encoding**
@@ -84,6 +116,11 @@ class PositionalEncoding(Layer):
     Adds a fixed encoding of the position to an input of shape ``(N, T, D)``. The layer has no parameters
     and no buffers; the table is computed in the float type of the input for the length at hand (any
     length from 1) and is not part of any gradient.
+
+    After ``start_cache()`` the layer is in incremental mode (inference only): each ``forward`` of ``t`` positions
+    adds the rows ``L .. L + t - 1`` of the table, where ``L`` is ``cached_length``, the number of positions seen since
+    ``start_cache()`` (``None`` when the mode is off), and ``cached_length`` becomes ``L + t``. ``stop_cache()`` turns
+    the mode off; ``backward`` raises ``RuntimeError`` while it is on.
 
     ``P[t, 2i]     = sin(t / 10000^(2i / D))``
 
@@ -104,6 +141,7 @@ class PositionalEncoding(Layer):
 
     def create_parameters(self):
         check_shape(self.input_shape)
+        self.cached_length = None
 
     def table(self, length, features, dtype):
         """ the (length, features) table P, computed in float64 and cast to dtype """
@@ -118,7 +156,15 @@ class PositionalEncoding(Layer):
         return B.astype(B.detach(table), dtype)
 
     def forward(self, inputs, training = False):
-        return inputs + self.table(inputs.shape[1], inputs.shape[2], B.dtype(inputs))
+        length = inputs.shape[1]
+        seen   = 0 if self.cached_length is None else self.cached_length
+        table  = self.table(seen + length, inputs.shape[2], B.dtype(inputs))[seen:]
+        if self.cached_length is not None:
+            self.cached_length = seen + length
+
+        return inputs + table
 
     def backward(self, grad):
+        self.check_backward()
+
         return grad

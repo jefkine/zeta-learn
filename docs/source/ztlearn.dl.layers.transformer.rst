@@ -25,7 +25,10 @@ training. The block has a hand-written ``backward`` and trains in both different
 Attention cannot tell the order of its inputs, so position information is added in front of the blocks,
 by one of two layers. ``PositionalEmbedding`` learns one vector per position (a ``(max_length, features)``
 parameter, any pass up to ``max_length`` long). ``PositionalEncoding`` adds the fixed sinusoidal table
-``sin(t / 10000^(2i / D))`` and ``cos(t / 10000^(2i / D))`` and has no parameters, so it accepts any length::
+``sin(t / 10000^(2i / D))`` and ``cos(t / 10000^(2i / D))`` and has no parameters, so it accepts any length. Both layers have the incremental mode of ``MultiHeadAttention``
+(``start_cache()``, ``stop_cache()`` and ``cached_length``, inference only): while it is on, a ``forward`` of ``t``
+positions adds the rows ``L .. L + t - 1`` of the table, where ``L`` is ``cached_length``, and ``PositionalEmbedding``
+still raises ``ValueError`` beyond ``max_length``::
 
     model = Sequential()
     model.add(Embedding(vocabulary, 16, input_length = 6))

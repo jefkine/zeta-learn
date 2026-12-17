@@ -14,12 +14,20 @@ positional layer (``PositionalEmbedding`` for ``positional = 'learned'``, ``Posi
 ``(N, T)`` to logits ``(N, T, vocab_size)``; the output is logits, not probabilities, and ``compile`` uses
 ``sparse_categorical_crossentropy`` unless another loss is given.
 
-``GPT.generate(tokens, max_new_tokens, temperature = 1.0, top_k = None)`` extends a prompt one token at a time
+``GPT.generate(tokens, max_new_tokens, temperature = 1.0, top_k = None, use_cache = False)`` extends a prompt one token at a time
 and returns a numpy int64 array holding the prompt followed by the new tokens. With ``temperature = 0`` it is
 greedy: each step takes the largest logit. With ``temperature > 0`` it samples from the softmax of the logits
 divided by ``temperature``, using the backend generator (``B.seed``); ``top_k`` keeps only the ``k`` largest
 logits. Once the sequence is longer than ``max_length`` the context window slides: each step reads the last
 ``max_length`` tokens. The two integer decisions of ``generate`` live in ``decisions.py``.
+
+``generate(..., use_cache = True)`` (a bool, default ``False``) keeps the keys and values of the positions already seen in
+the attention layers (``start_cache()`` on the layers that have it, ``stop_cache()`` when done), feeds the prompt once and
+then only the newest token at each step, and returns the same tokens as without the cache. The cache holds the whole
+sequence, so while the sequence fits in ``max_length`` it is used; when the prompt is longer than ``max_length``, or at the
+first step at which the context window slides past ``max_length``, generation continues without the cache. Every layer is
+out of the incremental mode when ``generate`` returns or raises. ``benchmarks/gpt_generate.py`` times the two paths and
+checks that their tokens are equal.
 
 ``GPT`` can build its blocks with a mixture of experts. ``num_experts = None`` (the default) gives plain feed-forward
 blocks. With ``num_experts = E`` each block uses a ``MixtureOfExperts`` of ``E`` experts in place of the feed-forward
