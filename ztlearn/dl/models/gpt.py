@@ -38,6 +38,9 @@ class GPT(Sequential):
 
     1. ``Embedding(vocab_size, embedding_dim, input_length = max_length)``
     2. ``PositionalEmbedding(max_length)`` for ``positional = 'learned'``, ``PositionalEncoding()`` for ``'sinusoidal'``
+       With ``positional = 'rotary'`` no positional layer is added: every block is built with ``rotary = True``, so its
+       attention rotates the query and key by position (RoPE) and the model has no positional parameter. The head size
+       ``embedding_dim / num_heads`` must then be even.
     3. ``Dropout(dropout)``, only when ``dropout > 0``
     4. ``num_layers`` times ``TransformerBlock(num_heads, units, activation, dropout, causal = True, normalization = normalization)``
        With ``num_experts = E`` the feed-forward network of each block is a ``MixtureOfExperts``: each block gets
@@ -72,6 +75,8 @@ class GPT(Sequential):
             * [Alec Radford et al., 2018] https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf
         [3] Attention Is All You Need
             * [Ashish Vaswani et al., 2017] https://arxiv.org/abs/1706.03762
+        [4] RoFormer: Enhanced Transformer with Rotary Position Embedding
+            * [Jianlin Su et al., 2021] https://arxiv.org/abs/2104.09864
     """
 
     def __init__(self,
@@ -101,8 +106,11 @@ class GPT(Sequential):
         if embedding_dim % num_heads != 0:
             raise ValueError('num_heads ({}) must divide embedding_dim ({})'.format(num_heads, embedding_dim))
 
-        if not isinstance(positional, str) or positional not in ('learned', 'sinusoidal'):
-            raise ValueError("positional must be 'learned' or 'sinusoidal', got {!r}".format(positional))
+        if not isinstance(positional, str) or positional not in ('learned', 'sinusoidal', 'rotary'):
+            raise ValueError("positional must be 'learned', 'sinusoidal' or 'rotary', got {!r}".format(positional))
+
+        if positional == 'rotary' and (embedding_dim // num_heads) % 2 != 0:
+            raise ValueError("positional = 'rotary' needs an even head size, got embedding_dim / num_heads = {}".format(embedding_dim // num_heads))
 
         if not isinstance(normalization, str) or normalization not in ('layer', 'rms'):
             raise ValueError("normalization must be 'layer' or 'rms', got {!r}".format(normalization))
@@ -136,17 +144,22 @@ class GPT(Sequential):
         embedding = Embedding(vocab_size, embedding_dim, input_length = max_length)
 
         self.add(embedding)
-        self.add(PositionalEmbedding(max_length) if positional == 'learned' else PositionalEncoding())
+        if positional == 'learned':
+            self.add(PositionalEmbedding(max_length))
+        elif positional == 'sinusoidal':
+            self.add(PositionalEncoding())
+
+        rotary = {'rotary': True} if positional == 'rotary' else {}
 
         if isinstance(dropout, numbers.Real) and not isinstance(dropout, bool) and dropout > 0:
             self.add(Dropout(dropout))
 
         for _ in range(num_layers):
             if num_experts is None:
-                self.add(TransformerBlock(num_heads, units, activation, dropout, causal = True, normalization = normalization))
+                self.add(TransformerBlock(num_heads, units, activation, dropout, causal = True, normalization = normalization, **rotary))
             else:
                 experts = MixtureOfExperts(num_experts, top_k = expert_top_k, units = units, activation = activation)
-                self.add(TransformerBlock(num_heads, dropout = dropout, causal = True, normalization = normalization, feed_forward = experts))
+                self.add(TransformerBlock(num_heads, dropout = dropout, causal = True, normalization = normalization, feed_forward = experts, **rotary))
 
         self.add(LayerNormalization() if normalization == 'layer' else RMSNorm())
         self.add(TiedDense(embedding) if tie_weights else Dense(vocab_size))

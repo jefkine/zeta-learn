@@ -1,7 +1,7 @@
 # acceptance-lock task=FEAT-005
 # approved-by: jefkine <jefkine@gmail.com>
-# approved-at: 2026-12-16T05:14:38+00:00
-# git-sha: 69cd74e
+# approved-at: 2026-12-17T09:00:15+00:00
+# git-sha: ae180a0
 de92b1c609c38987babc42b086b6cebbe7e97f804eb68a936530bb9be0c5bd76  docs/specifications/FEAT-005.md
 2440f98a197e5571c685e318ca3e1a4bdb5f583b6207ff504fd80c99867ff48a  tests/acceptance/FEAT-005/MANUAL.md
 f497dc3f201ed158838bc01b53ed44e0d68a659d92996f4034a54ec5f0179ef8  tests/acceptance/FEAT-005/backend_all_699b9b8.json
@@ -17,7 +17,7 @@ c7a54b099aad906d4967d120ac12edae268a1bbd2c87ac5c5303d5334be93138  tests/acceptan
 efc3fc408e928026202a861add6e2ef26c6954e3609ade4ca9a1ee3e4d6ae6c5  tests/acceptance/FEAT-005/test_attn_numerics.py
 eb9b55c84402927e37a07ed794b741e350fff626320b2d65710bb9b40122a84a  tests/acceptance/FEAT-005/test_attn_properties.py
 6bd3e2a08f6acf8bc652abee7fcb7ff31e4b1808fcdd546095d9c3b2f849eee6  tests/acceptance/FEAT-005/test_attn_reference.py
-7ec45f09c00ed12f3a6c4e9277b35a8789e3f173fc09560f303078182943dd37  tests/acceptance/FEAT-005/test_attn_structure.py
+e0b9a2a1a18ff16eefdefe22e9b502eb22264791fa573c0fa2cf4eb4ee0b99c6  tests/acceptance/FEAT-005/test_attn_structure.py
 1c80a435027de98e954c2488f863427a9221e997ea124350071838f52dd1f1e8  tests/acceptance/FEAT-005/test_changed_tests.py
 27c4e2211750d87cad235e84d84672ed8e81891d2062aaf32ee0776d55e19d64  tests/acceptance/FEAT-005/test_dense.py
 1ecf18d979d50931a454811565e9625414d5b9cbcac32e39502d7e78c4543f88  tests/acceptance/FEAT-005/test_dense_unchanged.py

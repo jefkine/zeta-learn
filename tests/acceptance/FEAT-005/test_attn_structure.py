@@ -46,12 +46,12 @@ def test_ac04_each_class_has_its_own_module_and_its_own_backward():
 
 
 def test_ac04_constructor_signatures_and_defaults():
-    """AC-04: Attention(units = None, causal = False) and MultiHeadAttention(num_heads, causal = False): exactly these parameters (no activation, no input_shape), these defaults."""
+    """AC-04: Attention(units = None, causal = False): exactly these parameters (no activation, no input_shape), these defaults. MultiHeadAttention(num_heads, causal = False): the first two parameters and their defaults are these, and arguments added after causal (FEAT-012 adds rotary) are tolerated."""
     from ztlearn.dl.layers import Attention, MultiHeadAttention
     a = inspect.signature(Attention).parameters
     assert list(a) == ['units', 'causal'] and a['units'].default is None and a['causal'].default is False
     m = inspect.signature(MultiHeadAttention).parameters
-    assert list(m) == ['num_heads', 'causal'] and m['num_heads'].default is inspect.Parameter.empty and m['causal'].default is False
+    assert list(m)[:2] == ['num_heads', 'causal'] and m['num_heads'].default is inspect.Parameter.empty and m['causal'].default is False
 
 
 # ------------------------------------------------------------------ sublayers, names, shapes

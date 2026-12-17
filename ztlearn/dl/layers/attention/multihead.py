@@ -6,6 +6,7 @@ from ..base import Layer
 from ..core import Dense
 from ztlearn import backend as B
 from .functions import attend, attend_backward, causal_mask
+from .functions import rotary_tables, rotate_pairs, rotate_pairs_back
 
 
 class MultiHeadAttention(Layer):
@@ -34,6 +35,18 @@ class MultiHeadAttention(Layer):
     length from 1 is accepted. After a forward pass ``attention_weights`` holds the weights of every head
     as a plain array of shape ``(N, h, T, T)`` (``None`` before the first pass).
 
+    With ``rotary = True`` the query and key of every head are rotated by their position before the scores are
+    computed (rotary position embedding, RoPE). The ``d`` features of a head are taken in pairs ``(2i, 2i + 1)``
+    and pair ``i`` at position ``t`` is turned by the angle ``t * 10000^(-2i / d)``, with ``c = cos(angle)`` and
+    ``s = sin(angle)``:
+
+    ``x'[t, 2i] = x[t, 2i] c - x[t, 2i + 1] s,  x'[t, 2i + 1] = x[t, 2i] s + x[t, 2i + 1] c``
+
+    The value is not rotated and no parameter is added. The score of a query at position ``i`` and a key at
+    position ``j`` then depends on the two vectors and on ``i - j`` only. The head size ``d`` must be even.
+    Positions count from 0 at the first position of the sequence. Backward turns the gradients of ``Q'`` and
+    ``K'`` by the opposite angle before they go to ``query`` and ``key``.
+
     Backward, per head, for the upstream gradient ``g`` of ``O_k`` (which is the gradient that
     ``output.backward`` returns, split into heads):
 
@@ -48,17 +61,23 @@ class MultiHeadAttention(Layer):
         [1] Attention Is All You Need
             * [Ashish Vaswani et al., 2017] https://arxiv.org/abs/1706.03762
             * [PDF] https://arxiv.org/pdf/1706.03762.pdf
+        [2] RoFormer: Enhanced Transformer with Rotary Position Embedding
+            * [Jianlin Su et al., 2021] https://arxiv.org/abs/2104.09864
     """
 
-    def __init__(self, num_heads, causal = False):
+    def __init__(self, num_heads, causal = False, rotary = False):
         if isinstance(num_heads, bool) or not isinstance(num_heads, numbers.Integral) or num_heads < 1:
             raise ValueError('num_heads must be an integer of at least 1, got {!r}'.format(num_heads))
 
         if not isinstance(causal, bool):
             raise ValueError('causal must be a bool, got {!r}'.format(causal))
 
+        if not isinstance(rotary, bool):
+            raise ValueError('rotary must be a bool, got {!r}'.format(rotary))
+
         self.num_heads = int(num_heads)
         self.causal    = causal
+        self.rotary    = rotary
 
         self.attention_weights = None
 
@@ -69,6 +88,9 @@ class MultiHeadAttention(Layer):
         features = self.input_shape[-1]
         if features % self.num_heads != 0:
             raise ValueError('num_heads ({}) must divide the number of features ({})'.format(self.num_heads, features))
+
+        if self.rotary and (features // self.num_heads) % 2 != 0:
+            raise ValueError('rotary needs an even head size, got {}'.format(features // self.num_heads))
 
         self.attention_weights = None
 
@@ -94,6 +116,11 @@ class MultiHeadAttention(Layer):
         self.key   = self.split_heads(self.key_layer.forward(inputs, training))
         self.value = self.split_heads(self.value_layer.forward(inputs, training))
 
+        if self.rotary:
+            self.cos, self.sin = rotary_tables(inputs.shape[1], self.query.shape[-1], B.dtype(self.query))
+            self.query         = rotate_pairs(self.query, self.cos, self.sin)
+            self.key           = rotate_pairs(self.key, self.cos, self.sin)
+
         mask = causal_mask(inputs.shape[1], B.dtype(self.query)) if self.causal else None
         heads, self.weights = attend(self.query, self.key, self.value, mask)
 
@@ -104,6 +131,10 @@ class MultiHeadAttention(Layer):
     def backward(self, grad):
         grad_heads = self.split_heads(self.output_layer.backward(grad))
         grad_query, grad_key, grad_value = attend_backward(grad_heads, self.query, self.key, self.value, self.weights)
+
+        if self.rotary:
+            grad_query = rotate_pairs_back(grad_query, self.cos, self.sin)
+            grad_key   = rotate_pairs_back(grad_key, self.cos, self.sin)
 
         return (self.query_layer.backward(self.join_heads(grad_query)) +
                 self.key_layer.backward(self.join_heads(grad_key)) +

@@ -34,6 +34,7 @@ parser.add_argument('--top-k',        type = int,   default = 20,      help = 't
 parser.add_argument('--experts',      type = int,   default = 0,       help = 'experts in the feed-forward part of each block (0: plain blocks)')
 parser.add_argument('--expert-top-k', type = int,   default = 0,       help = 'experts kept per position (0: all); needs --experts above 0')
 parser.add_argument('--tie-weights',  action = 'store_true',           help = 'use the embedding matrix as the output matrix (weight tying)')
+parser.add_argument('--positional',   default = 'learned', choices = ['learned', 'sinusoidal', 'rotary'], help = 'how the model knows the position of a token')
 parser.add_argument('--seed',         type = int,   default = 1,       help = 'seed of the backend generator')
 args = parser.parse_args()
 
@@ -103,6 +104,8 @@ except ValueError as error:
 # and a gate that weighs their outputs for each position; --expert-top-k keeps only the k best-scored experts per position.
 # --tie-weights: the output layer reuses the transposed embedding matrix instead of having a matrix of its own,
 # so the model has fewer parameters; the two uses of the matrix add their gradients.
+# --positional: 'learned' and 'sinusoidal' add a position vector to each embedding; 'rotary' adds nothing and instead
+# rotates the query and key inside every attention layer by an angle that grows with the position.
 B.seed(args.seed)
 
 try:
@@ -110,7 +113,8 @@ try:
                 dropout      = args.dropout,
                 num_experts  = None if args.experts == 0 else args.experts,
                 expert_top_k = None if args.expert_top_k == 0 else args.expert_top_k,
-                tie_weights  = args.tie_weights)
+                tie_weights  = args.tie_weights,
+                positional   = args.positional)
 except ValueError as error:
     sys.exit('error: {}'.format(error))
 
