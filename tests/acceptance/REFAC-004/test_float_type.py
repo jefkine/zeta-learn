@@ -231,6 +231,9 @@ def layer_cases():
         'PositionalEncoding'   : (lambda: [L.Dense(4, input_shape = (4, 5)), L.PositionalEncoding()], seq, False),
         # FEAT-009 section 7: a float32 case for MixtureOfExperts (top_k = 2 of 3 experts)
         'MixtureOfExperts'     : (lambda: [L.Dense(4, input_shape = (4, 5)), L.MixtureOfExperts(3, top_k = 2)], seq, False),
+        # FEAT-011 section 7: a float32 case for TiedDense (an Embedding followed by a TiedDense that uses it)
+        'TiedDense'            : (lambda: (lambda e: [e, L.TiedDense(e)])(L.Embedding(10, 4, input_length = 5)),
+                                  rng.randint(0, 10, (3, 5)).astype(np.float32), False),
     }
     return cases
 

@@ -1,7 +1,7 @@
 # acceptance-lock task=FEAT-010
 # approved-by: jefkine <jefkine@gmail.com>
-# approved-at: 2026-12-16T17:57:08+00:00
-# git-sha: f30bf15
+# approved-at: 2026-12-17T05:57:39+00:00
+# git-sha: c42e7ff
 b049878ddde9faa9ddbe9f05304dd57144f692a60ec3207263ebd1172f588f39  docs/specifications/FEAT-010.md
 eb93805f6d1419c47eeb1fa3ef0746b0369b21ff16a47fd0b14c54ed87422fc5  tests/acceptance/FEAT-010/MANUAL.md
 f497dc3f201ed158838bc01b53ed44e0d68a659d92996f4034a54ec5f0179ef8  tests/acceptance/FEAT-010/backend_all_f30bf15.json
@@ -10,7 +10,7 @@ f60096e8c1d53c1b41f9b1aaf0f480e1fbe45c0413bfb597da756f38acef1de1  tests/acceptan
 9ae5fa8d48b78624d2094cca4c43cba85ef82d0dda080a61362c8039af7fe427  tests/acceptance/FEAT-010/f10common.py
 1a22c8fd3cb5f7a3224dad1bf3c0d0922ef45408e0d8696903efd3aa0579b6da  tests/acceptance/FEAT-010/gen_stored.py
 2aea1aa268582057ca96d2a439433fdf597a022c022d125fb0c3e2b7cb5a8018  tests/acceptance/FEAT-010/structure_f30bf15.json
-9fe4e6285f7dcd5d603b16696061c6e70f4cd976d49f661c742fd72a5eb95e91  tests/acceptance/FEAT-010/test_changed_tests.py
+f58b257ae79f91876fc6234099d1f98bf81ff9d85ebab24a2ea60067ba43d020  tests/acceptance/FEAT-010/test_changed_tests.py
 4950573539ad8a8693529c074c2a81a1752718843d19df171154cd4a059b3f94  tests/acceptance/FEAT-010/test_default_unchanged.py
 fca92e1255f392feb448f51381198bc38114f28d91741cfa42284e7c2fd5c700  tests/acceptance/FEAT-010/test_equivalence.py
 7b3609bd9117133db36fd3f9d2d17236c23b3513ebd76d2a1506aeb6226d14de  tests/acceptance/FEAT-010/test_errors.py

@@ -303,6 +303,15 @@ def layer_cases():
     def new_layer(name):
         return lambda: getattr(layers_module, name)()
 
+    def tied_dense():
+        # FEAT-011 section 7: TiedDense on a built Embedding (5 tokens, width 4, seeded values), looked up when the case is built
+        embedding = layers_module.Embedding(5, 4, input_length = 3)
+        embedding.weight_initializer = 'he_uniform'
+        embedding.build((3,))
+        from ztlearn import backend as B
+        embedding.weights.value[...] = B.asarray(np.random.RandomState(17).uniform(-0.5, 0.5, (5, 4)), dtype = B.dtype(embedding.weights.value))
+        return layers_module.TiedDense(embedding)
+
     return {
         'Dense'                 : (lambda: Dense(3),                                                      (4,),      3, 1.0, False),
         'Activation'            : (lambda: Activation('tanh'),                                            (5,),      3, 1.0, False),
@@ -335,6 +344,8 @@ def layer_cases():
         'PositionalEncoding'    : (lambda: layers_module.PositionalEncoding(),                              (3, 4),    2, 0.5, False),
         # FEAT-009 section 7: MixtureOfExperts, looked up when a case is built; top_k = None (every expert kept, no tie in a kept set)
         'MixtureOfExperts'      : (lambda: layers_module.MixtureOfExperts(3),                               (3, 4),    2, 0.5, False),
+        # FEAT-011 section 7: TiedDense on a built Embedding, input (T, D) with D = the embedding width
+        'TiedDense'             : (tied_dense,                                                              (3, 4),    2, 0.5, False),
     }
 
 

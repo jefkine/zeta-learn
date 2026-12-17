@@ -24,14 +24,15 @@ def test_ac01_the_constructor_signature_and_defaults_are_those_of_section_4():
     """AC-01: inspect.signature(GPT) lists vocab_size, max_length, embedding_dim, num_layers, num_heads (no default), then units = None,
     activation = 'gelu', dropout = 0.0, normalization = 'layer', positional = 'learned', init_method = 'glorot_uniform',
     model_name = 'ztlearn_gpt', layer_prefix = '', in this order; FEAT-010 adds num_experts = None and expert_top_k = None after
-    layer_prefix, in this order."""
+    layer_prefix, in this order. Only the first 15 names and their defaults are compared: arguments that later tasks add after
+    expert_top_k are tolerated (FEAT-011 adds tie_weights)."""
     sig = inspect.signature(common.gpt_class())
     names = list(sig.parameters)
-    assert names == ['vocab_size', 'max_length', 'embedding_dim', 'num_layers', 'num_heads', 'units', 'activation', 'dropout',
+    assert names[:15] == ['vocab_size', 'max_length', 'embedding_dim', 'num_layers', 'num_heads', 'units', 'activation', 'dropout',
                      'normalization', 'positional', 'init_method', 'model_name', 'layer_prefix', 'num_experts', 'expert_top_k']
     for n in names[:5]:
         assert sig.parameters[n].default is inspect.Parameter.empty, n
-    defaults = {n: sig.parameters[n].default for n in names[5:]}
+    defaults = {n: sig.parameters[n].default for n in names[5:15]}
     assert defaults == {'units': None, 'activation': 'gelu', 'dropout': 0.0, 'normalization': 'layer', 'positional': 'learned',
                         'init_method': 'glorot_uniform', 'model_name': 'ztlearn_gpt', 'layer_prefix': '', 'num_experts': None,
                         'expert_top_k': None}

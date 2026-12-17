@@ -99,7 +99,7 @@ def test_ac11_the_named_test_names_the_two_arguments_and_feat_010_and_keeps_its_
     body = ast.get_source_segment(text, node)
     assert re.search(r"'layer_prefix',\s*'num_experts',\s*'expert_top_k'\]", body)
     assert re.search(r"'num_experts': None,\s*'expert_top_k': None\}", body)
-    assert 'assert names == [' in body and 'inspect.Parameter.empty' in body and "isinstance(defaults['dropout'], float)" in body
+    assert 'assert names[:15] == [' in body and 'inspect.Parameter.empty' in body and "isinstance(defaults['dropout'], float)" in body
 
 
 def test_ac11_the_named_test_passes_when_run_by_pytest():

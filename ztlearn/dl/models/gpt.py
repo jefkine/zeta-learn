@@ -15,6 +15,7 @@ from ztlearn.dl.layers import LayerNormalization
 from ztlearn.dl.layers import MixtureOfExperts
 from ztlearn.dl.layers import PositionalEmbedding
 from ztlearn.dl.layers import PositionalEncoding
+from ztlearn.dl.layers import TiedDense
 from ztlearn.dl.layers import TransformerBlock
 
 
@@ -43,7 +44,7 @@ class GPT(Sequential):
        ``TransformerBlock(num_heads, dropout = dropout, causal = True, normalization = normalization, feed_forward = MixtureOfExperts(E, top_k = expert_top_k, units = units, activation = activation))``,
        a new ``MixtureOfExperts`` for each block.
     5. ``LayerNormalization()`` for ``normalization = 'layer'``, ``RMSNorm()`` for ``'rms'``
-    6. ``Dense(vocab_size)``, with no activation
+    6. ``Dense(vocab_size)``, with no activation; with ``tie_weights = True`` a ``TiedDense`` on the ``Embedding`` of step 1 instead
 
     It maps integer tokens of shape ``(N, T)`` to logits of shape ``(N, T, vocab_size)`` for ``T`` from 1 to
     ``max_length``. The output is logits, not probabilities: the model does not end in a softmax, so
@@ -58,6 +59,11 @@ class GPT(Sequential):
     only that many experts per position. It needs ``num_experts``. It is called ``expert_top_k`` and not ``top_k``
     because ``generate`` has a ``top_k`` with another meaning: sampling among the most likely tokens. The values are kept
     as the attributes ``num_experts`` and ``expert_top_k``.
+
+    ``tie_weights``: ``False`` (the default) ends the model in ``Dense(vocab_size)``. ``True`` (it must be a bool) ends it
+    in ``TiedDense(<the Embedding layer>)``, which uses the embedding matrix, transposed, as the output matrix (weight
+    tying): the model has ``vocab_size * embedding_dim + vocab_size`` fewer parameters and no ``dense_1`` weights. The
+    value is kept as the attribute ``tie_weights``.
 
     References:
         [1] Language Models are Unsupervised Multitask Learners (GPT-2)
@@ -83,7 +89,8 @@ class GPT(Sequential):
                        model_name    = 'ztlearn_gpt',
                        layer_prefix  = '',
                        num_experts   = None,
-                       expert_top_k  = None):
+                       expert_top_k  = None,
+                       tie_weights   = False):
 
         vocab_size    = check_integer('vocab_size',    vocab_size)
         max_length    = check_integer('max_length',    max_length)
@@ -112,6 +119,9 @@ class GPT(Sequential):
             if expert_top_k > num_experts:
                 raise ValueError('expert_top_k ({}) must not be larger than num_experts ({})'.format(expert_top_k, num_experts))
 
+        if not isinstance(tie_weights, bool):
+            raise ValueError('tie_weights must be a bool, got {!r}'.format(tie_weights))
+
         super(GPT, self).__init__(init_method = init_method, model_name = model_name, layer_prefix = layer_prefix)
 
         self.vocab_size    = vocab_size
@@ -121,8 +131,11 @@ class GPT(Sequential):
         self.num_heads     = num_heads
         self.num_experts   = num_experts
         self.expert_top_k  = expert_top_k
+        self.tie_weights   = tie_weights
 
-        self.add(Embedding(vocab_size, embedding_dim, input_length = max_length))
+        embedding = Embedding(vocab_size, embedding_dim, input_length = max_length)
+
+        self.add(embedding)
         self.add(PositionalEmbedding(max_length) if positional == 'learned' else PositionalEncoding())
 
         if isinstance(dropout, numbers.Real) and not isinstance(dropout, bool) and dropout > 0:
@@ -136,7 +149,7 @@ class GPT(Sequential):
                 self.add(TransformerBlock(num_heads, dropout = dropout, causal = True, normalization = normalization, feed_forward = experts))
 
         self.add(LayerNormalization() if normalization == 'layer' else RMSNorm())
-        self.add(Dense(vocab_size))
+        self.add(TiedDense(embedding) if tie_weights else Dense(vocab_size))
 
     def compile(self, loss = 'sparse_categorical_crossentropy', optimizer = {}):
         super(GPT, self).compile(loss, optimizer)

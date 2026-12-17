@@ -104,6 +104,10 @@ ztlearn.dl.layers.core module
 ztlearn.dl.layers.embedding module
 ----------------------------------
 
+``Embedding`` maps token ids to vectors. ``TiedDense(source)`` is the output layer that uses the transposed weights of
+an ``Embedding`` as its output matrix (weight tying): it owns no parameter and no bias, and its gradient for the shared
+matrix reaches the ``Embedding`` through its ``tied_gradient`` attribute, where ``Embedding.backward`` adds it to its own.
+
 .. automodule:: ztlearn.dl.layers.embedding
     :members:
     :undoc-members:
