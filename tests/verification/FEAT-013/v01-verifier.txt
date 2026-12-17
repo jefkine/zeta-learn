@@ -1,0 +1,5 @@
+V-01 verifier run 2026-12-17, OMP_NUM_THREADS=4 OPENBLAS_NUM_THREADS=4, benchmarks/gpt_generate.py defaults
+load before: 1.43 7.05 9.45 2/2511
+run 1: without cache 450.6 ms; with cache 63.7 ms; ratio 7.07; tokens equal: True; exit 0
+run 2: without cache 433.7 ms; with cache 62.7 ms; ratio 6.92; tokens equal: True; exit 0
+load after: 1.43 7.05 9.45 1/2510

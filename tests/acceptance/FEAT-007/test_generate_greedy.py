@@ -48,7 +48,7 @@ def test_ac05_the_result_is_a_numpy_int64_array_that_starts_with_the_prompt(back
 
 
 def test_ac05_section_5_rows_about_generate():
-    """AC-05 / section 5: generate([1, 2, 3], 5, temperature = 0) has shape (8,) and starts with 1, 2, 3; generate([[1, 2], [3, 4]], 0) is the prompt as an int64 array of shape (2, 2); the default temperature is 1.0 (the signature of generate is (tokens, max_new_tokens, temperature = 1.0, top_k = None))."""
+    """AC-05 / section 5: generate([1, 2, 3], 5, temperature = 0) has shape (8,) and starts with 1, 2, 3; generate([[1, 2], [3, 4]], 0) is the prompt as an int64 array of shape (2, 2); the default temperature is 1.0 (the signature of generate begins with (tokens, max_new_tokens, temperature = 1.0, top_k = None); arguments added after top_k by a later task (FEAT-013 adds use_cache) are tolerated: the first four names are compared)."""
     import inspect
     common.setup('numpy', 'manual', 'float64')
     model = common.gen_model()
@@ -57,7 +57,7 @@ def test_ac05_section_5_rows_about_generate():
     same = model.generate([[1, 2], [3, 4]], 0)
     assert same.dtype == np.int64 and same.shape == (2, 2) and same.tolist() == [[1, 2], [3, 4]]
     sig = inspect.signature(model.generate)
-    assert list(sig.parameters) == ['tokens', 'max_new_tokens', 'temperature', 'top_k']
+    assert list(sig.parameters)[:4] == ['tokens', 'max_new_tokens', 'temperature', 'top_k']
     assert sig.parameters['temperature'].default == 1.0 and sig.parameters['top_k'].default is None
     assert sig.parameters['tokens'].default is inspect.Parameter.empty and sig.parameters['max_new_tokens'].default is inspect.Parameter.empty
 

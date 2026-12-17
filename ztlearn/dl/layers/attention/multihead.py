@@ -47,6 +47,16 @@ class MultiHeadAttention(Layer):
     Positions count from 0 at the first position of the sequence. Backward turns the gradients of ``Q'`` and
     ``K'`` by the opposite angle before they go to ``query`` and ``key``.
 
+    After ``start_cache()`` the layer is in incremental mode (inference only, for the causal layers of a language
+    model). ``cached_length`` is the number of positions seen since ``start_cache()`` (``None`` when the mode is off).
+    Each ``forward`` of ``t`` new positions ``(N, t, D)`` stands for the positions ``L .. L + t - 1``, with ``L`` the
+    ``cached_length`` before the call: the keys and values of the new positions (the keys rotated by the angles of
+    their positions when ``rotary``) are appended per head to the cached ones, kept as plain arrays, and the queries of the new
+    positions attend over all ``L + t`` positions (a causal layer lets position ``L + i`` see ``0 .. L + i``).
+    ``attention_weights`` is then ``(N, h, t, L + t)``. The batch size must stay the same until ``stop_cache()``
+    (``ValueError``), and ``backward`` raises ``RuntimeError`` while the mode is on. ``stop_cache()`` turns the mode off
+    and drops the cached arrays; building the layer again does the same.
+
     Backward, per head, for the upstream gradient ``g`` of ``O_k`` (which is the gradient that
     ``output.backward`` returns, split into heads):
 
@@ -65,6 +75,10 @@ class MultiHeadAttention(Layer):
             * [Jianlin Su et al., 2021] https://arxiv.org/abs/2104.09864
     """
 
+    cached_length = None # None when the incremental mode is off (see start_cache)
+    cached_key    = None
+    cached_value  = None
+
     def __init__(self, num_heads, causal = False, rotary = False):
         if isinstance(num_heads, bool) or not isinstance(num_heads, numbers.Integral) or num_heads < 1:
             raise ValueError('num_heads must be an integer of at least 1, got {!r}'.format(num_heads))
@@ -80,6 +94,7 @@ class MultiHeadAttention(Layer):
         self.rotary    = rotary
 
         self.attention_weights = None
+        self.cached_length     = None
 
     def create_parameters(self):
         if len(self.input_shape) != 2:
@@ -93,6 +108,7 @@ class MultiHeadAttention(Layer):
             raise ValueError('rotary needs an even head size, got {}'.format(features // self.num_heads))
 
         self.attention_weights = None
+        self.stop_cache()
 
         self.query_layer  = self.build_sublayer('query',  Dense(features), self.input_shape)
         self.key_layer    = self.build_sublayer('key',    Dense(features), self.input_shape)
@@ -111,7 +127,59 @@ class MultiHeadAttention(Layer):
         batch, heads, length, size = x.shape
         return B.reshape(B.transpose(x, (0, 2, 1, 3)), (batch, length, heads * size))
 
+    def start_cache(self):
+        """ turn the incremental mode on with no position seen, dropping anything cached before """
+
+        self.cached_length = 0
+        self.cached_key    = None
+        self.cached_value  = None
+
+    def stop_cache(self):
+        """ turn the incremental mode off and drop the cached keys and values """
+
+        self.cached_length = None
+        self.cached_key    = None
+        self.cached_value  = None
+
+    def forward_cached(self, inputs, training):
+        """ the incremental forward pass: the new positions attend over the cached keys and values plus their own """
+
+        batch, length = inputs.shape[0], inputs.shape[1]
+        seen          = self.cached_length
+
+        if self.cached_key is not None and self.cached_key.shape[0] != batch:
+            raise ValueError('batch size ({}) differs from the cached batch size ({}); call stop_cache() and start_cache() to change it'.format(batch, self.cached_key.shape[0]))
+
+        query = self.split_heads(self.query_layer.forward(inputs, training))
+        key   = self.split_heads(self.key_layer.forward(inputs, training))
+        value = self.split_heads(self.value_layer.forward(inputs, training))
+
+        if self.rotary:
+            cos, sin = rotary_tables(seen + length, query.shape[-1], B.dtype(query))
+            query    = rotate_pairs(query, cos[seen:], sin[seen:])
+            key      = rotate_pairs(key, cos[seen:], sin[seen:])
+
+        key   = B.detach(key)
+        value = B.detach(value)
+        if self.cached_key is not None:
+            key   = B.concatenate([self.cached_key, key], axis = 2)
+            value = B.concatenate([self.cached_value, value], axis = 2)
+
+        # rows seen .. seen + length - 1 of the causal mask over the columns 0 .. seen + length - 1
+        mask = causal_mask(seen + length, B.dtype(query))[seen:] if self.causal else None
+        heads, weights = attend(query, key, value, mask)
+
+        self.cached_key        = key
+        self.cached_value      = value
+        self.cached_length     = seen + length
+        self.attention_weights = B.copy(B.detach(weights))
+
+        return self.output_layer.forward(self.join_heads(heads), training)
+
     def forward(self, inputs, training = False):
+        if self.cached_length is not None:
+            return self.forward_cached(inputs, training)
+
         self.query = self.split_heads(self.query_layer.forward(inputs, training))
         self.key   = self.split_heads(self.key_layer.forward(inputs, training))
         self.value = self.split_heads(self.value_layer.forward(inputs, training))
@@ -129,6 +197,9 @@ class MultiHeadAttention(Layer):
         return self.output_layer.forward(self.join_heads(heads), training)
 
     def backward(self, grad):
+        if self.cached_length is not None:
+            raise RuntimeError('backward is not available while the cache is on (start_cache() was called): the incremental mode is for inference')
+
         grad_heads = self.split_heads(self.output_layer.backward(grad))
         grad_query, grad_key, grad_value = attend_backward(grad_heads, self.query, self.key, self.value, self.weights)
 

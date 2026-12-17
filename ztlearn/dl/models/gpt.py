@@ -193,7 +193,7 @@ class GPT(Sequential):
 
         return (B.expand_dims(rows, 0) if rank == 1 else rows), rank == 1
 
-    def generate(self, tokens, max_new_tokens, temperature = 1.0, top_k = None):
+    def generate(self, tokens, max_new_tokens, temperature = 1.0, top_k = None, use_cache = False):
         """
         Extend a prompt by ``max_new_tokens`` tokens, one token per step, and return the prompt followed by the new
         tokens as a numpy int64 array of the prompt's rank (1-D ``(T0,)`` or 2-D ``(N, T0)`` in, ``T0 + max_new_tokens``
@@ -210,8 +210,20 @@ class GPT(Sequential):
         k-th largest of its row (more than ``k`` on a tie); the others get probability 0. It has no effect when
         ``temperature = 0``. Draws come from the backend generator, so ``B.seed(n)`` makes sampling repeatable.
 
+        ``use_cache``: ``False`` (the default) runs the last ``max_length`` tokens through the model at every step. ``True`` (a
+        bool) uses the key and value cache of the attention layers and the incremental mode of the position layers
+        (``start_cache()``): the prompt is fed once and then only the newest token at each step, so a step no longer
+        repeats the earlier positions. The tokens returned are the same as with ``False`` (to floating point rounding of
+        the logits). The cache holds the whole sequence, so it is used only while the sequence fits in ``max_length``: when
+        the prompt is longer than ``max_length``, or at the first step at which the context window starts to slide, the
+        cache is dropped (``stop_cache()``) and generation continues without it, as with ``use_cache = False``. Every layer
+        is out of the incremental mode when ``generate`` returns or raises.
+
         The model's parameters and gradients are not changed, and the model need not be compiled.
         """
+
+        if not isinstance(use_cache, bool):
+            raise ValueError('use_cache must be a bool, got {!r}'.format(use_cache))
 
         max_new_tokens = check_integer('max_new_tokens', max_new_tokens, minimum = 0)
 
@@ -224,15 +236,41 @@ class GPT(Sequential):
 
         rows, single = self.check_prompt(tokens)
 
-        for _ in range(max_new_tokens):
-            start  = context_start(B.shape(rows)[1], self.max_length)
-            logits = self.forward(rows[:, start:], training = False)[:, -1, :]
-            chosen = self.greedy(logits) if temperature == 0 else self.sample(logits, temperature, top_k)
-            rows   = B.concatenate([rows, B.expand_dims(chosen, 1)], axis = 1)
+        started = []
+        if use_cache and B.shape(rows)[1] <= self.max_length:
+            started = [layer for layer in self.all_layers() if hasattr(layer, 'start_cache')]
+
+        try:
+            for layer in started:
+                layer.start_cache()
+
+            rows = self.generate_steps(rows, max_new_tokens, temperature, top_k, started)
+        finally:
+            for layer in started:
+                layer.stop_cache()
 
         result = B.to_numpy(rows) # int64 on both backends
 
         return result[0] if single else result
+
+    def generate_steps(self, rows, max_new_tokens, temperature, top_k, started):
+        """ the steps of generate: while the layers in started hold a cache, feed the prompt once and then the newest token; after the window slides, the last max_length tokens """
+
+        fed = 0 # tokens of rows already given to the cached layers
+        for _ in range(max_new_tokens):
+            length = B.shape(rows)[1]
+            start  = context_start(length, self.max_length)
+            if started and start > 0:
+                for layer in started:
+                    layer.stop_cache()
+                started = []
+
+            logits = self.forward(rows[:, fed:] if started else rows[:, start:], training = False)[:, -1, :]
+            fed    = length
+            chosen = self.greedy(logits) if temperature == 0 else self.sample(logits, temperature, top_k)
+            rows   = B.concatenate([rows, B.expand_dims(chosen, 1)], axis = 1)
+
+        return rows
 
     @staticmethod
     def greedy(logits):
