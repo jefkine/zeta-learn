@@ -12,6 +12,7 @@ from ztlearn.dl.layers import RMSNorm
 from ztlearn.dl.layers import Dropout
 from ztlearn.dl.layers import Embedding
 from ztlearn.dl.layers import LayerNormalization
+from ztlearn.dl.layers import MixtureOfExperts
 from ztlearn.dl.layers import PositionalEmbedding
 from ztlearn.dl.layers import PositionalEncoding
 from ztlearn.dl.layers import TransformerBlock
@@ -38,6 +39,9 @@ class GPT(Sequential):
     2. ``PositionalEmbedding(max_length)`` for ``positional = 'learned'``, ``PositionalEncoding()`` for ``'sinusoidal'``
     3. ``Dropout(dropout)``, only when ``dropout > 0``
     4. ``num_layers`` times ``TransformerBlock(num_heads, units, activation, dropout, causal = True, normalization = normalization)``
+       With ``num_experts = E`` the feed-forward network of each block is a ``MixtureOfExperts``: each block gets
+       ``TransformerBlock(num_heads, dropout = dropout, causal = True, normalization = normalization, feed_forward = MixtureOfExperts(E, top_k = expert_top_k, units = units, activation = activation))``,
+       a new ``MixtureOfExperts`` for each block.
     5. ``LayerNormalization()`` for ``normalization = 'layer'``, ``RMSNorm()`` for ``'rms'``
     6. ``Dense(vocab_size)``, with no activation
 
@@ -47,6 +51,13 @@ class GPT(Sequential):
     causal: the logits at a position do not depend on the tokens after it.
 
     ``generate`` extends a prompt one token at a time, greedily or by sampling.
+
+    ``num_experts``: ``None`` (the default) builds plain feed-forward blocks. An integer of at least 1 builds the blocks
+    with a ``MixtureOfExperts`` of that many experts, and ``units`` and ``activation`` then configure each expert.
+    ``expert_top_k``: ``None`` lets every expert contribute at each position; an integer from 1 to ``num_experts`` keeps
+    only that many experts per position. It needs ``num_experts``. It is called ``expert_top_k`` and not ``top_k``
+    because ``generate`` has a ``top_k`` with another meaning: sampling among the most likely tokens. The values are kept
+    as the attributes ``num_experts`` and ``expert_top_k``.
 
     References:
         [1] Language Models are Unsupervised Multitask Learners (GPT-2)
@@ -70,7 +81,9 @@ class GPT(Sequential):
                        positional    = 'learned',
                        init_method   = 'glorot_uniform',
                        model_name    = 'ztlearn_gpt',
-                       layer_prefix  = ''):
+                       layer_prefix  = '',
+                       num_experts   = None,
+                       expert_top_k  = None):
 
         vocab_size    = check_integer('vocab_size',    vocab_size)
         max_length    = check_integer('max_length',    max_length)
@@ -87,6 +100,18 @@ class GPT(Sequential):
         if not isinstance(normalization, str) or normalization not in ('layer', 'rms'):
             raise ValueError("normalization must be 'layer' or 'rms', got {!r}".format(normalization))
 
+        if num_experts is not None:
+            num_experts = check_integer('num_experts', num_experts)
+
+        if expert_top_k is not None:
+            expert_top_k = check_integer('expert_top_k', expert_top_k)
+
+            if num_experts is None:
+                raise ValueError('expert_top_k ({}) needs num_experts, which is None'.format(expert_top_k))
+
+            if expert_top_k > num_experts:
+                raise ValueError('expert_top_k ({}) must not be larger than num_experts ({})'.format(expert_top_k, num_experts))
+
         super(GPT, self).__init__(init_method = init_method, model_name = model_name, layer_prefix = layer_prefix)
 
         self.vocab_size    = vocab_size
@@ -94,6 +119,8 @@ class GPT(Sequential):
         self.embedding_dim = embedding_dim
         self.num_layers    = num_layers
         self.num_heads     = num_heads
+        self.num_experts   = num_experts
+        self.expert_top_k  = expert_top_k
 
         self.add(Embedding(vocab_size, embedding_dim, input_length = max_length))
         self.add(PositionalEmbedding(max_length) if positional == 'learned' else PositionalEncoding())
@@ -102,7 +129,11 @@ class GPT(Sequential):
             self.add(Dropout(dropout))
 
         for _ in range(num_layers):
-            self.add(TransformerBlock(num_heads, units, activation, dropout, causal = True, normalization = normalization))
+            if num_experts is None:
+                self.add(TransformerBlock(num_heads, units, activation, dropout, causal = True, normalization = normalization))
+            else:
+                experts = MixtureOfExperts(num_experts, top_k = expert_top_k, units = units, activation = activation)
+                self.add(TransformerBlock(num_heads, dropout = dropout, causal = True, normalization = normalization, feed_forward = experts))
 
         self.add(LayerNormalization() if normalization == 'layer' else RMSNorm())
         self.add(Dense(vocab_size))

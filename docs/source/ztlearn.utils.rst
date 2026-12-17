@@ -26,6 +26,13 @@ text. Run it from its own directory, with options such as ``--epochs`` or ``--le
     cd examples/text/shakespeare
     ../../../.venv/bin/python shakespeare_gpt.py --epochs 5 --generate 300
 
+The options ``--experts`` and ``--expert-top-k`` build the blocks with a mixture of experts (``GPT`` arguments
+``num_experts`` and ``expert_top_k``): ``--experts 4`` gives each block four experts, and ``--expert-top-k 2`` keeps the two
+best-scored experts per position. The default ``0`` of both means plain blocks and all experts. ``--expert-top-k`` needs
+``--experts`` above 0 and is at most ``--experts``::
+
+    ../../../.venv/bin/python shakespeare_gpt.py --experts 4 --expert-top-k 2
+
 ztlearn.utils.conv\_utils module
 --------------------------------
 
