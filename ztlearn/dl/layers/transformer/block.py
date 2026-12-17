@@ -35,6 +35,10 @@ class TransformerBlock(Layer):
     ``FeedForward(units, activation)``, so ``units`` and ``activation`` must then be left at their defaults.
     Its ``output_shape`` must equal the block's input shape, and in ``manual`` mode it needs a ``backward``.
 
+    ``rotary``: ``False`` (the default) or ``True`` (it must be a bool). It is passed to the ``attention``
+    sublayer, ``MultiHeadAttention(num_heads, causal = causal, rotary = rotary)``, which then rotates the query and
+    key of each head by position (RoPE); no parameter is added. The value is kept as the attribute ``rotary``.
+
     Backward, for the upstream gradient ``g``:
 
     ``g_a = g + norm_2.backward(feed_forward.backward(drop_2.backward(g)))``
@@ -45,9 +49,11 @@ class TransformerBlock(Layer):
         [1] Attention Is All You Need
             * [Ashish Vaswani et al., 2017] https://arxiv.org/abs/1706.03762
             * [PDF] https://arxiv.org/pdf/1706.03762.pdf
+        [2] RoFormer: Enhanced Transformer with Rotary Position Embedding
+            * [Jianlin Su et al., 2021] https://arxiv.org/abs/2104.09864
     """
 
-    def __init__(self, num_heads, units = None, activation = 'gelu', dropout = 0.0, causal = False, normalization = 'layer', feed_forward = None):
+    def __init__(self, num_heads, units = None, activation = 'gelu', dropout = 0.0, causal = False, normalization = 'layer', feed_forward = None, rotary = False):
         if isinstance(num_heads, bool) or not isinstance(num_heads, numbers.Integral) or num_heads < 1:
             raise ValueError('num_heads must be an integer of at least 1, got {!r}'.format(num_heads))
 
@@ -59,6 +65,9 @@ class TransformerBlock(Layer):
 
         if not isinstance(normalization, str) or normalization not in ('layer', 'rms'):
             raise ValueError("normalization must be 'layer' or 'rms', got {!r}".format(normalization))
+
+        if not isinstance(rotary, bool):
+            raise ValueError('rotary must be a bool, got {!r}'.format(rotary))
 
         if feed_forward is not None:
             if not isinstance(feed_forward, Layer):
@@ -77,6 +86,7 @@ class TransformerBlock(Layer):
         self.causal        = causal
         self.normalization = normalization
         self.feed_forward  = feed_forward
+        self.rotary        = rotary
 
         self.dropout_1_layer = None
         self.dropout_2_layer = None
@@ -99,7 +109,7 @@ class TransformerBlock(Layer):
         self.dropout_2_layer = None
 
         self.norm_1_layer       = self.build_sublayer('norm_1', norm_class(), self.input_shape)
-        self.attention_layer    = self.build_sublayer('attention', MultiHeadAttention(self.num_heads, causal = self.causal), self.input_shape)
+        self.attention_layer    = self.build_sublayer('attention', MultiHeadAttention(self.num_heads, causal = self.causal, rotary = self.rotary), self.input_shape)
         self.norm_2_layer       = self.build_sublayer('norm_2', norm_class(), self.input_shape)
         network                 = self.feed_forward if self.feed_forward is not None else FeedForward(self.units, self.activation)
         self.feed_forward_layer = self.build_sublayer('feed_forward', network, self.input_shape)

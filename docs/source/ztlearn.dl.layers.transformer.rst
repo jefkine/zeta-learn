@@ -50,6 +50,10 @@ loss are left out.
 
     block = TransformerBlock(4, causal = True, feed_forward = MixtureOfExperts(8, top_k = 2))
 
+``TransformerBlock`` also takes ``rotary = False``. With ``rotary = True`` the block's ``MultiHeadAttention`` sublayer is
+built with ``rotary = True`` and rotates the query and key of each head by position (RoFormer, Su et al., 2021), so
+scores depend on the distance between positions. It adds no parameter.
+
 Submodules
 ----------
 

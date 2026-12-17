@@ -64,3 +64,37 @@ def scale_of(query):
     """ 1 / sqrt(d) for the head size d, the last axis of query, as a Python float """
 
     return float(query.shape[-1]) ** -0.5
+
+
+def rotary_tables(length, size, dtype):
+    """ the (length, size / 2) cosine and sine tables of the angles t * 10000^(-2i / size), computed in float64, detached and cast to dtype """
+
+    half   = size // 2
+    rates  = B.asarray([10000.0 ** (-2.0 * i / size) for i in range(half)], dtype = 'float64')
+    angles = B.reshape(B.arange(length, dtype = 'float64'), (length, 1)) * B.reshape(rates, (1, half))
+
+    return B.astype(B.detach(B.cos(angles)), dtype), B.astype(B.detach(B.sin(angles)), dtype)
+
+
+def rotate_pairs(x, cos, sin):
+    """ x (..., T, d) with each feature pair (2i, 2i + 1) turned by the angle whose cosine and sine are cos[t, i] and sin[t, i] """
+
+    shape = tuple(x.shape)
+    pairs = B.reshape(x, shape[:-1] + (shape[-1] // 2, 2))
+    first, second = pairs[..., 0], pairs[..., 1]
+
+    turned = B.stack([first * cos - second * sin, first * sin + second * cos], axis = -1)
+
+    return B.reshape(turned, shape)
+
+
+def rotate_pairs_back(x, cos, sin):
+    """ the inverse of rotate_pairs: the pairs of x turned by the opposite angle """
+
+    shape = tuple(x.shape)
+    pairs = B.reshape(x, shape[:-1] + (shape[-1] // 2, 2))
+    first, second = pairs[..., 0], pairs[..., 1]
+
+    turned = B.stack([first * cos + second * sin, second * cos - first * sin], axis = -1)
+
+    return B.reshape(turned, shape)

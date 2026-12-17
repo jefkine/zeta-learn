@@ -38,6 +38,11 @@ reuses the embedding matrix, so the model has fewer parameters::
 
     ../../../.venv/bin/python shakespeare_gpt.py --tie-weights
 
+The option ``--positional {learned,sinusoidal,rotary}`` (default ``learned``) sets the ``GPT`` argument ``positional``;
+``rotary`` rotates the query and key inside each attention layer instead of adding position vectors::
+
+    ../../../.venv/bin/python shakespeare_gpt.py --positional rotary
+
 ztlearn.utils.conv\_utils module
 --------------------------------
 

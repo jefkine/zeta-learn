@@ -36,6 +36,12 @@ fewer parameters. It must be a bool; the default ``False`` keeps the model as it
 
     model = GPT(vocab_size, 64, 64, 2, 4, tie_weights = True)
 
+``positional = 'rotary'`` adds no positional layer: every ``TransformerBlock`` is built with ``rotary = True`` and rotates
+the query and key of each attention head by position (RoFormer, Su et al., 2021), so attention scores depend on the
+distance between positions. The model has no positional parameter, and ``embedding_dim / num_heads`` must be even::
+
+    model = GPT(vocab_size, 64, 64, 2, 4, positional = 'rotary')
+
 ztlearn.dl.models.decisions module
 ----------------------------------
 
