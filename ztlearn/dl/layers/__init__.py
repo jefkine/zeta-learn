@@ -30,6 +30,7 @@ from .core import UpSampling2D
 
 # embedding layer(s)
 from .embedding import Embedding
+from .embedding import TiedDense
 
 # pooling layer(s)
 from .pooling import MaxPooling2D

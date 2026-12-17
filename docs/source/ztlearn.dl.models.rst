@@ -30,6 +30,12 @@ most likely tokens)::
 
     model = GPT(vocab_size, 64, 64, 2, 4, num_experts = 4, expert_top_k = 2)
 
+``tie_weights = True`` ends the model in ``TiedDense`` on its ``Embedding`` instead of ``Dense(vocab_size)``, so the
+embedding matrix is also the output matrix (weight tying) and the model has ``vocab_size * embedding_dim + vocab_size``
+fewer parameters. It must be a bool; the default ``False`` keeps the model as it was::
+
+    model = GPT(vocab_size, 64, 64, 2, 4, tie_weights = True)
+
 ztlearn.dl.models.decisions module
 ----------------------------------
 

@@ -33,6 +33,11 @@ best-scored experts per position. The default ``0`` of both means plain blocks a
 
     ../../../.venv/bin/python shakespeare_gpt.py --experts 4 --expert-top-k 2
 
+The flag ``--tie-weights`` (no value) sets the ``GPT`` argument ``tie_weights``: the output layer is a ``TiedDense`` that
+reuses the embedding matrix, so the model has fewer parameters::
+
+    ../../../.venv/bin/python shakespeare_gpt.py --tie-weights
+
 ztlearn.utils.conv\_utils module
 --------------------------------
 
