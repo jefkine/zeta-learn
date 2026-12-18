@@ -10,3 +10,8 @@ from .sequential import Sequential
 
 # gpt
 from .gpt import GPT
+
+# transformer (encoder-decoder)
+from . import choice
+from . import transformer
+from .transformer import Transformer

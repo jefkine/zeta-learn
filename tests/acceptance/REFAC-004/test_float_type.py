@@ -259,6 +259,9 @@ def layer_cases():
         # FEAT-014 section 7: a float32 case for each two-input layer (held by PairOf, which gives it [x, x]; Dense on (4, 5) sequences gives the (4, 4) input)
         'CrossAttention'       : (lambda: pair_case('CrossAttention', 2), seq, False),
         'DecoderBlock'         : (lambda: pair_case('DecoderBlock', 2), seq, False),
+        # FEAT-015 section 7: a float32 case for EncoderDecoder (tokens: 3 source and 3 target positions, whole numbers in a float32 array); none while the class does not exist
+        'EncoderDecoder'       : (lambda: [L.EncoderDecoder(6, 6, 3, 4, 1, 2, input_shape = (6,))] if hasattr(L, 'EncoderDecoder') else [],
+                                  rng.randint(0, 6, (3, 6)).astype(np.float32), False),
     }
     return cases
 

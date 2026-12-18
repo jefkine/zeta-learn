@@ -366,6 +366,8 @@ def layer_cases():
         # FEAT-014 section 7: the two-input layers, each held by PairOf (which gives it [x, x]), looked up when a case is built
         'CrossAttention'        : (lambda: PairOf('CrossAttention', 2),                                     (3, 4),    2, 0.5, False),
         'DecoderBlock'          : (lambda: PairOf('DecoderBlock', 2),                                       (3, 4),    2, 0.5, False),
+        # FEAT-015 section 7: EncoderDecoder on integer tokens (3 source and 3 target positions, vocabularies of 5), looked up when a case is built
+        'EncoderDecoder'        : (lambda: layers_module.EncoderDecoder(5, 5, 3, 4, 1, 2),                  (6,),      2, 1.0, True),
     }
 
 

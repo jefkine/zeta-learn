@@ -50,6 +50,30 @@ distance between positions. The model has no positional parameter, and ``embeddi
 
     model = GPT(vocab_size, 64, 64, 2, 4, positional = 'rotary')
 
+Transformer and translate
+-------------------------
+
+``Transformer(source_vocab, target_vocab, source_length, target_length, embedding_dim, num_layers, num_heads, ...)`` is a
+``Sequential`` for sequence-to-sequence tasks (Vaswani et al., 2017). It adds an ``EncoderDecoder`` layer, a final
+``LayerNormalization`` (or ``RMSNorm``) and ``Dense(target_vocab)``. ``fit`` takes one input array, so the model input is
+``(N, S + T)``: the ``S`` source tokens followed by the ``T`` decoder input tokens, the target shifted right by one and starting
+with a start token. ``seq2seq_pairs(source, target, start_token)`` (``ztlearn.utils``) builds that array and the labels. The
+model outputs logits ``(N, T, target_vocab)``, ``compile`` uses ``sparse_categorical_crossentropy`` by default, and the loss
+reported by ``fit`` is summed over the ``T`` target positions::
+
+    inputs, labels = seq2seq_pairs(source, target, start_token)
+    model = Transformer(10, 10, 6, 6, 64, 2, 4)
+    model.compile(optimizer = 'adam')
+    model.fit(inputs, labels, epochs = 4)
+
+``Transformer.translate(source, start_token, max_new_tokens = None, temperature = 0.0, top_k = None)`` encodes the source once and
+then writes one token per step: each step runs ``decode`` on the start token and the tokens written so far, and takes the logits of
+the last position. ``temperature = 0`` is greedy; otherwise it samples as ``GPT.generate`` does (one draw per step from the backend
+generator, ``top_k`` keeps the ``k`` largest logits). It returns a numpy int64 array of the new tokens, without the start token.
+There is no end token and no key and value cache. The example ``examples/text/seq2seq/seq2seq_transformer.py`` trains a
+``Transformer`` on generated tasks (``--task sort``, ``reverse`` or ``add``) and prints the loss per token and the exact
+match of ``translate`` on held-out data.
+
 ztlearn.dl.models.decisions module
 ----------------------------------
 
@@ -66,10 +90,26 @@ ztlearn.dl.models.gpt module
     :undoc-members:
     :show-inheritance:
 
+ztlearn.dl.models.choice module
+-------------------------------
+
+.. automodule:: ztlearn.dl.models.choice
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
 ztlearn.dl.models.sequential module
 -----------------------------------
 
 .. automodule:: ztlearn.dl.models.sequential
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
+ztlearn.dl.models.transformer module
+------------------------------------
+
+.. automodule:: ztlearn.dl.models.transformer
     :members:
     :undoc-members:
     :show-inheritance:

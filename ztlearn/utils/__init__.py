@@ -46,6 +46,7 @@ from .text_utils import gen_char_sequence_xtyt
 from .tokenizer import CharTokenizer
 from .tokenizer import next_token_pairs
 from .tokenizer import perplexity
+from .tokenizer import seq2seq_pairs
 
 # import from plot_utils.py
 from .plot_utils import plot_pca
@@ -87,7 +88,7 @@ __all__ = [
 
             # From tokenizer.py
             'CharTokenizer','next_token_pairs',
-            'perplexity',
+            'perplexity','seq2seq_pairs',
 
             # From plot_utils.py
             'plot_metric','plot_kmeans','plot_pca','plot_regression_results',
