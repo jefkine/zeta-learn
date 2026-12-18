@@ -73,8 +73,29 @@ two attention sublayers (``None`` before the first pass). ``backward`` returns t
 get the same context the caller adds their context gradients. Being a two-input layer, it is used from the ``forward`` of a composite
 layer or directly: ``Sequential``, ``Stack`` and ``Residual`` do not take it.
 
+``EncoderDecoder(source_vocab, target_vocab, source_length, embedding_dim, num_layers, num_heads, units = None, activation = 'gelu', dropout = 0.0, normalization = 'layer', positional = 'learned')``
+is the encoder-decoder transformer of Vaswani et al., 2017 (arXiv 1706.03762) as one layer. Its input is an array of integer
+tokens ``(batch, S + t)``: the ``S = source_length`` source tokens followed by the ``t`` decoder input tokens (the target
+shifted right by one; ``seq2seq_pairs`` builds them). Its output is ``(batch, t, embedding_dim)``. The sublayers, in order, are
+``source_embedding``, ``source_positions`` (``PositionalEmbedding`` for ``positional = 'learned'``, ``PositionalEncoding`` for
+``'sinusoidal'``), ``encoder_1`` ... ``encoder_n`` (non-causal ``TransformerBlock`` layers), ``encoder_norm``,
+``target_embedding``, ``target_positions`` and ``decoder_1`` ... ``decoder_n`` (causal ``DecoderBlock`` layers); the layer holds
+no parameter of its own. ``encode(source)`` returns the memory ``(batch, S, D)`` of the source tokens, ``decode(target, memory)``
+returns the decoder output for the target tokens so far, and ``forward`` is ``decode(inputs[:, S:], encode(inputs[:, :S]))``.
+The hand-written ``backward`` runs the decoder blocks in reverse, adds their gradients for the memory and sends the sum back
+through ``encoder_norm`` and the encoder. The layer is used by ``Transformer`` (see ``ztlearn.dl.models``), which adds the
+final normalisation and the output ``Dense`` layer; it has no key and value cache.
+
 Submodules
 ----------
+
+ztlearn.dl.layers.transformer.encoder\_decoder module
+-----------------------------------------------------
+
+.. automodule:: ztlearn.dl.layers.transformer.encoder_decoder
+    :members:
+    :undoc-members:
+    :show-inheritance:
 
 ztlearn.dl.layers.transformer.feedforward module
 ------------------------------------------------

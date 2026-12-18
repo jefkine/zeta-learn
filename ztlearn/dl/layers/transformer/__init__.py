@@ -22,3 +22,7 @@ from .positional import PositionalEncoding
 
 # decoder block layer(s)
 from .decoder import DecoderBlock
+
+# encoder-decoder layer(s)
+from . import encoder_decoder
+from .encoder_decoder import EncoderDecoder

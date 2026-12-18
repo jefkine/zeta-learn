@@ -19,6 +19,17 @@ exponential of the loss per token is the perplexity: a perplexity of ``k`` is th
 characters (``1`` is a certain guess, the vocabulary size is a blind one). ``loss`` may be one number or a list of numbers,
 as in the statistics returned by ``fit``.
 
+``seq2seq_pairs(source, target, start_token)`` prepares the training data of ``Transformer``. ``source`` ``(N, S)`` and ``target``
+``(N, T)`` are integer arrays; it returns ``inputs`` ``(N, S + T)``, with ``inputs[i] = source[i] ++ [start_token] ++ target[i, :T - 1]``
+(the target shifted right by one, teacher forcing), and ``labels`` equal to ``target``, both numpy int64 arrays.
+
+The example ``examples/text/seq2seq/seq2seq_transformer.py`` trains a ``Transformer`` on a generated task (``--task sort``,
+``reverse`` or ``add``; ``add`` needs many more epochs) and prints, per epoch, the loss per token and the exact match of
+``translate`` on held-out sequences. Run it from its own directory (``--help`` lists the options)::
+
+    cd examples/text/seq2seq
+    ../../../.venv/bin/python seq2seq_transformer.py --task reverse
+
 The example ``examples/text/shakespeare/shakespeare_gpt.py`` trains a character-level ``GPT`` on the Shakespeare text of
 ``ztlearn/datasets/text/``, prints the loss per token and the validation perplexity after each epoch, and prints generated
 text. Run it from its own directory, with options such as ``--epochs`` or ``--length`` (``--help`` lists them)::

@@ -77,6 +77,54 @@ def next_token_pairs(tokens, length, step = 1):
     return B.to_numpy(B.asarray(x, dtype = 'int64')), B.to_numpy(B.asarray(y, dtype = 'int64'))
 
 
+def check_token_matrix(name, tokens):
+    """ the tokens as a 2-D integer numpy array, or a ValueError naming the argument """
+
+    try:
+        array = B.to_numpy(tokens)
+    except (TypeError, ValueError) as error:
+        raise ValueError('{} is not an array of integers: {}'.format(name, error))
+
+    if not B.dtype(array).startswith(('int', 'uint')):
+        raise ValueError('{} must hold integers, got dtype {}'.format(name, B.dtype(array)))
+
+    if B.ndim(array) != 2:
+        raise ValueError('{} must be 2-D (rows, tokens), got rank {}'.format(name, B.ndim(array)))
+
+    return array
+
+
+def seq2seq_pairs(source, target, start_token):
+    """
+    Build the input and the labels of a sequence-to-sequence model such as ``Transformer`` from source and target tokens.
+    ``source`` of shape ``(N, S)`` and ``target`` of shape ``(N, T)`` are 2-D integer arrays (lists, numpy arrays or backend
+    arrays); ``start_token`` is an integer of at least 0. Returns ``(inputs, labels)``, two numpy int64 arrays that do not share
+    memory with the arguments: ``inputs`` of shape ``(N, S + T)`` with ``inputs[i] = source[i] ++ [start_token] ++ target[i, :T - 1]``,
+    and ``labels`` equal to ``target``. The decoder input is the target shifted right by one token (teacher forcing), so the
+    output of the model at position ``t`` is trained to be ``target[:, t]``.
+    """
+
+    if isinstance(start_token, bool) or not isinstance(start_token, numbers.Integral) or start_token < 0:
+        raise ValueError('start_token must be an integer of at least 0, got {!r}'.format(start_token))
+
+    source_rows = check_token_matrix('source', source)
+    target_rows = check_token_matrix('target', target)
+
+    if B.shape(source_rows)[0] != B.shape(target_rows)[0]:
+        raise ValueError('source and target must have the same number of rows, got {} for source and {} for target'.format(
+                          B.shape(source_rows)[0], B.shape(target_rows)[0]))
+
+    if B.shape(target_rows)[1] < 1:
+        raise ValueError('target must have at least one column, got shape {}'.format(B.shape(target_rows)))
+
+    rows   = B.shape(source_rows)[0]
+    labels = B.asarray(target_rows, dtype = 'int64')
+    start  = B.full((rows, 1), int(start_token), dtype = 'int64')
+    inputs = B.concatenate([B.asarray(source_rows, dtype = 'int64'), start, labels[:, :-1]], axis = 1)
+
+    return B.to_numpy(inputs), B.to_numpy(B.copy(labels))
+
+
 def real_loss(name, value):
     """ the value as a Python float, or a ValueError naming the argument (a 0-d backend array counts as a number) """
 
