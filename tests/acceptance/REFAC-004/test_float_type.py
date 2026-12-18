@@ -195,6 +195,28 @@ def layer_cases():
     img = rng.rand(3, 1, 6, 6).astype(np.float32)
     seq = rng.rand(2, 4, 5).astype(np.float32)
     vec = rng.randn(5, 4).astype(np.float32)
+
+    # FEAT-014 section 7: CrossAttention and DecoderBlock take the pair [x, context]. PairOf is a small layer that holds one of them and gives it
+    # [x, x], so that the case goes through Sequential like the others; the class is looked up when a case is built, not when the table is made.
+    class PairOf(L.Layer):
+        def __init__(self, name, *args):
+            self.target, self.args, self.covers = name, args, (name,)
+
+        def create_parameters(self):
+            shape      = tuple(self.input_shape)
+            self.inner = self.build_sublayer('inner', getattr(L, self.target)(*self.args), [shape, shape])
+
+        def forward(self, inputs, training = False):
+            return self.inner.forward([inputs, inputs], training)
+
+        def backward(self, grad):
+            grad_x, grad_context = self.inner.backward(grad)
+            return grad_x + grad_context
+
+    def pair_case(name, *args):
+        # the layers of the case; none while the class does not exist (the guard only asks for the classes the package exports)
+        return [L.Dense(4, input_shape = (4, 5)), PairOf(name, *args)] if hasattr(L, name) else []
+
     cases = {
         'Dense'                : (lambda: [L.Dense(3, activation = 'relu', input_shape = (4,))], vec, False),
         'Activation'           : (lambda: [L.Dense(3, input_shape = (4,)), L.Activation('tanh')], vec, False),
@@ -234,6 +256,9 @@ def layer_cases():
         # FEAT-011 section 7: a float32 case for TiedDense (an Embedding followed by a TiedDense that uses it)
         'TiedDense'            : (lambda: (lambda e: [e, L.TiedDense(e)])(L.Embedding(10, 4, input_length = 5)),
                                   rng.randint(0, 10, (3, 5)).astype(np.float32), False),
+        # FEAT-014 section 7: a float32 case for each two-input layer (held by PairOf, which gives it [x, x]; Dense on (4, 5) sequences gives the (4, 4) input)
+        'CrossAttention'       : (lambda: pair_case('CrossAttention', 2), seq, False),
+        'DecoderBlock'         : (lambda: pair_case('DecoderBlock', 2), seq, False),
     }
     return cases
 
@@ -253,6 +278,7 @@ def test_ac05_every_exported_layer_class_has_a_case():
     covered = set()
     for factory, _, _ in layer_cases().values():
         covered |= {type(l).__name__ for l in factory()}
+        covered |= {n for l in factory() for n in getattr(l, 'covers', ())}   # FEAT-014 section 7: PairOf names the two-input layer it holds
     missing = [n for n in exported_layer_classes() if n not in covered]
     assert not missing, missing
 

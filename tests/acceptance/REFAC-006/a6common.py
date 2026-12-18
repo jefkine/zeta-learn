@@ -312,6 +312,23 @@ def layer_cases():
         embedding.weights.value[...] = B.asarray(np.random.RandomState(17).uniform(-0.5, 0.5, (5, 4)), dtype = B.dtype(embedding.weights.value))
         return layers_module.TiedDense(embedding)
 
+    # FEAT-014 section 7: CrossAttention and DecoderBlock take the pair [x, context]. PairOf is a small layer that holds one of them and gives it
+    # [x, x], so that the case is a layer of one input like the others; the class is looked up when the case is built, not when the table is made.
+    class PairOf(layers_module.Layer):
+        def __init__(self, name, *args):
+            self.target, self.args = name, args
+
+        def create_parameters(self):
+            shape      = tuple(self.input_shape)
+            self.inner = self.build_sublayer('inner', getattr(layers_module, self.target)(*self.args), [shape, shape])
+
+        def forward(self, inputs, training = False):
+            return self.inner.forward([inputs, inputs], training)
+
+        def backward(self, grad):
+            grad_x, grad_context = self.inner.backward(grad)
+            return grad_x + grad_context
+
     return {
         'Dense'                 : (lambda: Dense(3),                                                      (4,),      3, 1.0, False),
         'Activation'            : (lambda: Activation('tanh'),                                            (5,),      3, 1.0, False),
@@ -346,6 +363,9 @@ def layer_cases():
         'MixtureOfExperts'      : (lambda: layers_module.MixtureOfExperts(3),                               (3, 4),    2, 0.5, False),
         # FEAT-011 section 7: TiedDense on a built Embedding, input (T, D) with D = the embedding width
         'TiedDense'             : (tied_dense,                                                              (3, 4),    2, 0.5, False),
+        # FEAT-014 section 7: the two-input layers, each held by PairOf (which gives it [x, x]), looked up when a case is built
+        'CrossAttention'        : (lambda: PairOf('CrossAttention', 2),                                     (3, 4),    2, 0.5, False),
+        'DecoderBlock'          : (lambda: PairOf('DecoderBlock', 2),                                       (3, 4),    2, 0.5, False),
     }
 
 
