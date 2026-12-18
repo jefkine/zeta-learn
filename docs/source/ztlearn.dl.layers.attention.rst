@@ -29,6 +29,20 @@ earlier positions. With ``rotary`` the new positions are rotated by their own an
 ``(N, h, t, L + t)``, the batch size must stay the same, and ``backward`` raises ``RuntimeError`` while the mode is on.
 The single-head ``Attention`` has no such mode.
 
+``CrossAttention(num_heads)`` is the first two-input layer. It takes the pair ``[x, context]``, ``x`` of shape
+``(batch, T, D)`` and ``context`` of shape ``(batch, S, C)`` (for example the output of an encoder, of another length and
+feature size), and returns ``(batch, T, D)``. The queries come from ``x`` and the keys and values from ``context``, so every
+position of ``x`` attends over all ``S`` positions of the context (no mask)::
+
+    Q = query(x),  K = key(context),  V = value(context)
+    A = softmax(Q K^T / sqrt(d)),  y = output(join(A V))
+
+The sublayers are four ``Dense(D)``: ``query``, ``key``, ``value`` and ``output``; ``key`` and ``value`` map ``C`` to ``D``.
+``build`` takes the pair of shapes ``[(T, D), (S, C)]``. ``attention_weights`` has shape ``(batch, num_heads, T, S)``. Its
+hand-written ``backward`` returns the two gradients as the list ``[grad_x, grad_context]``. A two-input layer is used from the
+``forward`` of a composite layer, or directly: ``Sequential``, ``Stack`` and ``Residual`` chain one array and do not take such a
+layer (adding it fails at build with a ``ValueError``). It has no incremental cache mode.
+
 Submodules
 ----------
 
@@ -44,6 +58,14 @@ ztlearn.dl.layers.attention.multihead module
 --------------------------------------------
 
 .. automodule:: ztlearn.dl.layers.attention.multihead
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
+ztlearn.dl.layers.attention.cross module
+----------------------------------------
+
+.. automodule:: ztlearn.dl.layers.attention.cross
     :members:
     :undoc-members:
     :show-inheritance:

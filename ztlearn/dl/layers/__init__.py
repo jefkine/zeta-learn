@@ -55,10 +55,12 @@ from .recurrent import LSTM
 # attention layer(s)
 from .attention import Attention
 from .attention import MultiHeadAttention
+from .attention import CrossAttention
 
 # transformer layer(s)
 from .transformer import FeedForward
 from .transformer import TransformerBlock
+from .transformer import DecoderBlock
 from .transformer import MixtureOfExperts
 from .transformer import PositionalEmbedding
 from .transformer import PositionalEncoding

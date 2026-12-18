@@ -57,6 +57,22 @@ loss are left out.
 built with ``rotary = True`` and rotates the query and key of each head by position (RoFormer, Su et al., 2021), so
 scores depend on the distance between positions. It adds no parameter.
 
+``DecoderBlock(num_heads, units = None, activation = 'gelu', dropout = 0.0, causal = True, normalization = 'layer')`` is a
+two-input block: it takes the pair ``[x, context]`` (``x`` of shape ``(batch, T, D)``, the context of shape ``(batch, S, C)``)
+and returns ``(batch, T, D)``. It is a pre-norm block with a cross-attention step between self-attention and the feed-forward
+network::
+
+    a = x + drop_1(attention(norm_1(x)))
+    b = a + drop_2(cross_attention([norm_2(a), context]))
+    y = b + drop_3(feed_forward(norm_3(b)))
+
+Its sublayers are ``norm_1``, ``attention`` (a causal ``MultiHeadAttention``), ``norm_2``, ``cross_attention`` (a ``CrossAttention``),
+``norm_3`` and ``feed_forward``, plus ``dropout_1`` to ``dropout_3`` when ``dropout > 0``; the block holds no parameter of its own.
+The context is used as given, it is not normalised. ``attention_weights`` and ``cross_attention_weights`` give the weights of the
+two attention sublayers (``None`` before the first pass). ``backward`` returns the list ``[grad_x, grad_context]``; when several blocks
+get the same context the caller adds their context gradients. Being a two-input layer, it is used from the ``forward`` of a composite
+layer or directly: ``Sequential``, ``Stack`` and ``Residual`` do not take it.
+
 Submodules
 ----------
 
@@ -72,6 +88,14 @@ ztlearn.dl.layers.transformer.block module
 ------------------------------------------
 
 .. automodule:: ztlearn.dl.layers.transformer.block
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
+ztlearn.dl.layers.transformer.decoder module
+--------------------------------------------
+
+.. automodule:: ztlearn.dl.layers.transformer.decoder
     :members:
     :undoc-members:
     :show-inheritance:

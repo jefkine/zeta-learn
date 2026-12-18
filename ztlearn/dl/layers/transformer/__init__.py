@@ -3,6 +3,7 @@
 # import file(s)
 from . import feedforward
 from . import block
+from . import decoder
 from . import mixture
 from . import positional
 
@@ -18,3 +19,6 @@ from .mixture import MixtureOfExperts
 # positional layer(s)
 from .positional import PositionalEmbedding
 from .positional import PositionalEncoding
+
+# decoder block layer(s)
+from .decoder import DecoderBlock
