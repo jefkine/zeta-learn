@@ -15,7 +15,12 @@ def greedy_token(logits):
 def sample_token(logits, temperature, top_k, vocab_size):
     """ per row, one index drawn with the softmax of (logits / temperature) over the logits that are at least the k-th largest """
 
-    count     = top_k_count(top_k is not None, top_k if top_k is not None else 0, vocab_size)
+    return sample_kept(logits, temperature, top_k_count(top_k is not None, top_k if top_k is not None else 0, vocab_size))
+
+
+def sample_kept(logits, temperature, count):
+    """ as sample_token, given the number of kept logits (an int in [1, vocab size], as top_k_count returns it) """
+
     order     = B.argsort(logits, axis = 1, descending = True)
     threshold = B.take_along_axis(logits, order[:, count - 1:count], axis = 1)
     scaled    = (logits - B.max(logits, axis = 1, keepdims = True)) / temperature

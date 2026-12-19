@@ -73,7 +73,7 @@ or TIMER lines and no progress bar, and returns the same statistics; ``log = Fal
 then writes one token per step: each step runs ``decode`` on the start token and the tokens written so far, and takes the logits of
 the last position. ``temperature = 0`` is greedy; otherwise it samples as ``GPT.generate`` does (one draw per step from the backend
 generator, ``top_k`` keeps the ``k`` largest logits). It returns a numpy int64 array of the new tokens, without the start token.
-There is no end token and no key and value cache. The example ``examples/text/seq2seq/seq2seq_transformer.py`` trains a
+There is no end token and no key and value cache. The choice of the next token (greedy, or sampled with ``top_k``) is one implementation in ``ztlearn.dl.models.choice``, used by both ``GPT`` and ``Transformer``. The example ``examples/text/seq2seq/seq2seq_transformer.py`` trains a
 ``Transformer`` on generated tasks (``--task sort``, ``reverse`` or ``add``) and prints the loss per token and the exact
 match of ``translate`` on held-out data.
 
