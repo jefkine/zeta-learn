@@ -185,8 +185,9 @@ def test_gpt_decoder_tokenizer_bit_identical_to_5182212():
 
 
 def test_files_listed_unchanged_have_no_diff():
+    # trainer.py was in this list; FEAT-017 changed it on purpose (the log argument), so it was taken out with the human's approval (2026-12-19)
     r = subprocess.run(['git', 'diff', '--stat', '5182212', '--', 'ztlearn/backend', 'ztlearn/autodiff', 'ztlearn/differentiation', 'ztlearn/dl/models/gpt.py',
-                        'ztlearn/dl/models/decisions.py', 'ztlearn/dl/models/sequential.py', 'ztlearn/dl/models/trainer.py', 'ztlearn/dl/layers/attention',
+                        'ztlearn/dl/models/decisions.py', 'ztlearn/dl/models/sequential.py', 'ztlearn/dl/layers/attention',
                         'ztlearn/dl/layers/transformer/block.py', 'ztlearn/dl/layers/transformer/decoder.py', 'ztlearn/dl/layers/transformer/feedforward.py',
                         'ztlearn/dl/layers/transformer/mixture.py', 'ztlearn/dl/layers/transformer/positional.py', 'ztlearn/dl/layers/embedding.py',
                         'ztlearn/dl/layers/base.py', 'ztlearn/dl/layers/containers.py', 'ztlearn/dl/layers/core.py', 'ztlearn/dl/layers/normalization.py'],

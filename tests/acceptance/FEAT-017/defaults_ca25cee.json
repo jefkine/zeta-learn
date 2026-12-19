@@ -1,0 +1,39 @@
+{
+ "examples/text/seq2seq/seq2seq_transformer.py": {
+  "--batch-size": "64",
+  "--digits": "None",
+  "--embedding": "64",
+  "--epochs": "4",
+  "--heads": "4",
+  "--layers": "2",
+  "--lr": "0.001",
+  "--positional": "'learned'",
+  "--samples": "20000",
+  "--seed": "1",
+  "--show": "5",
+  "--task": "'sort'"
+ },
+ "examples/text/shakespeare/shakespeare_gpt.py": {
+  "--batch-size": "32",
+  "--chars": "200000",
+  "--dropout": "0.0",
+  "--embedding": "64",
+  "--epochs": "5",
+  "--expert-top-k": "0",
+  "--experts": "0",
+  "--generate": "300",
+  "--heads": "4",
+  "--layers": "2",
+  "--length": "64",
+  "--lr": "0.003",
+  "--positional": "'learned'",
+  "--prompt": "'ROMEO:'",
+  "--seed": "1",
+  "--step": "8",
+  "--temperature": "0.8",
+  "--text": "'tinyshakespeare.txt'",
+  "--tie-weights": "None",
+  "--top-k": "20",
+  "--validation": "0.1"
+ }
+}

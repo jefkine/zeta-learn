@@ -13,6 +13,10 @@ import r1common as common
 VERSION_PATH = 'ztlearn/__version__.py'
 LINES_KEY    = '__version_lines__'
 
+# Library files that a later task changes on purpose, each with the human's approval at that task's Gate A (the file is re-locked). Every other file
+# stays pinned to 103e62e. An approved later task adds its names here (FEAT-017: the log argument of fit and evaluate, the top-level version string).
+LATER_CHANGES = ['ztlearn/__init__.py', 'ztlearn/dl/models/trainer.py', 'ztlearn/utils/time_deco_utils.py']
+
 
 def stored_files():
     data = common.stored('files_103e62e.json')
@@ -46,7 +50,7 @@ def test_ac05_every_library_file_except_the_version_module_has_its_sha256_of_103
     current  = current_files()
     missing  = [p for p in files if p not in current]
     assert missing == []
-    changed  = [p for p in files if p != VERSION_PATH and common.sha(open(current[p], 'rb').read()) != files[p]]
+    changed  = [p for p in files if p != VERSION_PATH and p not in LATER_CHANGES and common.sha(open(current[p], 'rb').read()) != files[p]]
     assert changed == []
 
 

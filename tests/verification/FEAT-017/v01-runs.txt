@@ -1,0 +1,60 @@
+# V-01 verifier runs 2026-12-19T09:02:08Z git ca25cee dirty
+load before: 2.62 3.96 5.75 2/3486 2831251
+$ --seed 1 --show 0
+seq2seq transformer: task=sort source_length=6 target_length=6 train=18000 valid=2000 parameters=236555
+epoch 1/4: train loss/token 0.5182 | valid loss/token 0.0317 | valid exact match 1.0000
+epoch 2/4: train loss/token 0.0161 | valid loss/token 0.0076 | valid exact match 1.0000
+epoch 3/4: train loss/token 0.0170 | valid loss/token 0.0033 | valid exact match 1.0000
+epoch 4/4: train loss/token 0.0032 | valid loss/token 0.0018 | valid exact match 1.0000
+exit: 0 wall: 43 s
+$ --seed 2 --show 0
+seq2seq transformer: task=sort source_length=6 target_length=6 train=18000 valid=2000 parameters=236555
+epoch 1/4: train loss/token 0.5031 | valid loss/token 0.0306 | valid exact match 0.9995
+epoch 2/4: train loss/token 0.0189 | valid loss/token 0.0080 | valid exact match 1.0000
+epoch 3/4: train loss/token 0.0308 | valid loss/token 0.0157 | valid exact match 0.9920
+epoch 4/4: train loss/token 0.0041 | valid loss/token 0.0020 | valid exact match 0.9995
+exit: 0 wall: 46 s
+$ --seed 3 --show 0
+seq2seq transformer: task=sort source_length=6 target_length=6 train=18000 valid=2000 parameters=236555
+epoch 1/4: train loss/token 0.5159 | valid loss/token 0.0315 | valid exact match 1.0000
+epoch 2/4: train loss/token 0.0333 | valid loss/token 0.0099 | valid exact match 0.9990
+epoch 3/4: train loss/token 0.0056 | valid loss/token 0.0034 | valid exact match 1.0000
+epoch 4/4: train loss/token 0.0025 | valid loss/token 0.0018 | valid exact match 1.0000
+exit: 0 wall: 42 s
+$ --seed 4 --show 0
+seq2seq transformer: task=sort source_length=6 target_length=6 train=18000 valid=2000 parameters=236555
+epoch 1/4: train loss/token 0.5195 | valid loss/token 0.0602 | valid exact match 0.9675
+epoch 2/4: train loss/token 0.0240 | valid loss/token 0.0113 | valid exact match 0.9970
+epoch 3/4: train loss/token 0.0153 | valid loss/token 0.0036 | valid exact match 0.9995
+epoch 4/4: train loss/token 0.0022 | valid loss/token 0.0029 | valid exact match 0.9990
+exit: 0 wall: 37 s
+$ --seed 5 --show 0
+seq2seq transformer: task=sort source_length=6 target_length=6 train=18000 valid=2000 parameters=236555
+epoch 1/4: train loss/token 0.5249 | valid loss/token 0.0323 | valid exact match 0.9990
+epoch 2/4: train loss/token 0.0308 | valid loss/token 0.0157 | valid exact match 0.9985
+epoch 3/4: train loss/token 0.0079 | valid loss/token 0.0032 | valid exact match 1.0000
+epoch 4/4: train loss/token 0.0035 | valid loss/token 0.0017 | valid exact match 1.0000
+exit: 0 wall: 39 s
+$ --seed 6 --show 0
+seq2seq transformer: task=sort source_length=6 target_length=6 train=18000 valid=2000 parameters=236555
+epoch 1/4: train loss/token 0.5267 | valid loss/token 0.0334 | valid exact match 0.9955
+epoch 2/4: train loss/token 0.0301 | valid loss/token 0.0088 | valid exact match 0.9995
+epoch 3/4: train loss/token 0.0162 | valid loss/token 0.0043 | valid exact match 0.9995
+epoch 4/4: train loss/token 0.0025 | valid loss/token 0.0026 | valid exact match 0.9995
+exit: 0 wall: 38 s
+$ --seed 7 --show 0
+seq2seq transformer: task=sort source_length=6 target_length=6 train=18000 valid=2000 parameters=236555
+epoch 1/4: train loss/token 0.5369 | valid loss/token 0.0307 | valid exact match 1.0000
+epoch 2/4: train loss/token 0.0366 | valid loss/token 0.0087 | valid exact match 0.9995
+epoch 3/4: train loss/token 0.0050 | valid loss/token 0.0031 | valid exact match 1.0000
+epoch 4/4: train loss/token 0.0023 | valid loss/token 0.0017 | valid exact match 1.0000
+exit: 0 wall: 37 s
+$ --seed 8 --show 0
+seq2seq transformer: task=sort source_length=6 target_length=6 train=18000 valid=2000 parameters=236555
+epoch 1/4: train loss/token 0.5144 | valid loss/token 0.0353 | valid exact match 0.9985
+epoch 2/4: train loss/token 0.0159 | valid loss/token 0.0076 | valid exact match 1.0000
+epoch 3/4: train loss/token 0.0052 | valid loss/token 0.0034 | valid exact match 1.0000
+epoch 4/4: train loss/token 0.0026 | valid loss/token 0.0018 | valid exact match 1.0000
+exit: 0 wall: 39 s
+load after: 5.53 4.99 5.66 1/3722 2835026
+DONE

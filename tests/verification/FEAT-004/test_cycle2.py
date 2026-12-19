@@ -27,7 +27,8 @@ def restore():
 
 
 def test_objectives_trainer_only_expected_lines_removed():
-    removed = [l for l in git('diff', '30df9ec', '-U0', '--', 'ztlearn/objectives.py', 'ztlearn/dl/models/trainer.py').splitlines()
+    # the diff is bounded to the FEAT-004 delivery (30df9ec..699b9b8): later tasks changed trainer.py on purpose (edited with the human's approval, 2026-12-19)
+    removed = [l for l in git('diff', '30df9ec', '699b9b8', '-U0', '--', 'ztlearn/objectives.py', 'ztlearn/dl/models/trainer.py').splitlines()
                if l.startswith('-') and not l.startswith('---')]
     assert len(removed) == 3
     assert sum('B.floatx())' in l and 'label' in l for l in removed) == 2

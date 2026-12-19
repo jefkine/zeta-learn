@@ -46,6 +46,8 @@ Objectives use the mean convention: ``objective.backward`` is the gradient of th
 names unique when models are stacked with ``layers.extend``. Arrays are ``float32`` by default
 (``backend.set_floatx('float64')`` changes it). Initializers and dropout draw from the backend's own
 generator: call ``backend.seed(n)`` for repeatable runs; ``np.random.seed`` has no effect on them.
+``model.fit`` and ``model.evaluate`` print a START, FINISH and TIMER log and a progress bar; ``log = False``
+makes the call print nothing.
 
 .. code:: python
 

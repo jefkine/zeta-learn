@@ -1,7 +1,7 @@
 # acceptance-lock task=FEAT-015
 # approved-by: jefkine <jefkine@gmail.com>
-# approved-at: 2026-12-19T06:13:00+00:00
-# git-sha: 103e62e
+# approved-at: 2026-12-19T08:18:38+00:00
+# git-sha: ca25cee
 5152d530e51fb9fbb1b7d58f541379c082960590bf84cc7c6d090b9121cce600  docs/specifications/FEAT-015.md
 0d7ce1f18be0c4ba0f59ce8a6e7cb8804c99e9cea7e3624e55d66af2fd4712ea  tests/acceptance/FEAT-015/MANUAL.md
 f497dc3f201ed158838bc01b53ed44e0d68a659d92996f4034a54ec5f0179ef8  tests/acceptance/FEAT-015/backend_all_5182212.json
@@ -24,5 +24,5 @@ df140883c5b0f068890aae60f4bfc7472385df88bf826d84b293499e72a51059  tests/acceptan
 60e7b3f176db2572cc85d674fbf83edb91f1dd5d4cc6cd18ea1e97d58857f90d  tests/acceptance/FEAT-015/test_suites.py
 5d721ea3cb8518ccfd90936e6485cbf1ecfc4e364a337fcea82c39e9ee158eff  tests/acceptance/FEAT-015/test_training.py
 4b2fb6f23b6fe9b69362b8beab0eac00cbc9cc8e76ecfd606b48d0a9f3429ab1  tests/acceptance/FEAT-015/test_translate.py
-6e43fd3c22c1c1bef49926b61138a8236c95a483d9ec2317cd535aed63f18a21  tests/acceptance/FEAT-015/test_unchanged.py
+91d1d4c1534f24a8b215db197d2f07636072e357894349e24c3341bc1d0d7384  tests/acceptance/FEAT-015/test_unchanged.py
 b1b288c9afdf8fe41af0cb0fe56f2c94bc3d9d5e6ec8590636fa463f01c296eb  tests/acceptance/FEAT-015/tokenizer_5182212.json

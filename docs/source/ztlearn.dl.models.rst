@@ -66,6 +66,9 @@ reported by ``fit`` is summed over the ``T`` target positions::
     model.compile(optimizer = 'adam')
     model.fit(inputs, labels, epochs = 4)
 
+``fit`` and ``evaluate`` take a last argument ``log`` (a bool, default ``True``): with ``log = False`` the call prints no START, FINISH
+or TIMER lines and no progress bar, and returns the same statistics; ``log = False`` together with ``verbose = True`` raises ``ValueError``.
+
 ``Transformer.translate(source, start_token, max_new_tokens = None, temperature = 0.0, top_k = None)`` encodes the source once and
 then writes one token per step: each step runs ``decode`` on the start token and the tokens written so far, and takes the logits of
 the last position. ``temperature = 0`` is greedy; otherwise it samples as ``GPT.generate`` does (one draw per step from the backend

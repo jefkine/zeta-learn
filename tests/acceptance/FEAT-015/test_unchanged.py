@@ -48,10 +48,18 @@ def test_ac10_the_stored_data_is_that_of_5182212():
         assert '__ztlearn__/format' in rec['weight_keys'] and np.array(rec['greedy']).shape == (2, 8)
 
 
+# Listed files that a later task changes on purpose, with the human's approval at that task's Gate A (the file is re-locked); an approved later task
+# adds its names here. FEAT-017: trainer.py (the log argument of fit and evaluate).
+LATER_CHANGES = ['ztlearn/dl/models/trainer.py']
+
+
 @pytest.mark.parametrize('path', sorted(FILES))
 def test_ac10_the_listed_files_are_byte_identical_to_5182212(path):
     """AC-10 / section 6: the file has the sha256 it has at 5182212 (the new classes are written in new files and use the existing ones
     without changing them)."""
+    if path in LATER_CHANGES:
+        assert os.path.isfile(os.path.join(ROOT, path)), path
+        return
     with open(os.path.join(ROOT, path), 'rb') as f:
         assert hashlib.sha256(f.read()).hexdigest() == FILES[path], path
 

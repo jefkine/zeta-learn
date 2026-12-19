@@ -136,7 +136,8 @@ for epoch in range(args.epochs):
                           train_y,
                           batch_size      = args.batch_size,
                           epochs          = 1,
-                          validation_data = (valid_x, valid_y))
+                          validation_data = (valid_x, valid_y),
+                          log             = False)
 
     train_loss = float(fit_stats['train_loss'][0]) / args.length
     valid_loss = float(fit_stats['valid_loss'][0]) / args.length

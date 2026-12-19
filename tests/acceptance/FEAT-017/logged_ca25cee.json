@@ -1,0 +1,130 @@
+{
+ "decorator_fit_ols": {
+  "output": "\nSTART: <TIME>\n\n\nFINISH: <TIME>\n\nTIMER: fit_OLS operation took: <DURATION> (h:mm:ss) to complete.\n\n",
+  "result": 0.0
+ },
+ "decorator_method": {
+  "output": "\nSTART: <TIME>\n\n\nFINISH: <TIME>\n\nTIMER: twice operation took: <DURATION> (h:mm:ss) to complete.\n\n",
+  "result": 8
+ },
+ "decorator_plain": {
+  "output": "\nSTART: <TIME>\n\n\nFINISH: <TIME>\n\nTIMER: add operation took: <DURATION> (h:mm:ss) to complete.\n\n",
+  "result": 5
+ },
+ "evaluate": {
+  "output": "\nSTART: <TIME>\n\n\rComputing: [###############------------------------------] 33% \rComputing: [##############################---------------] 67% \rComputing: [#############################################] 100% \r\n\nFINISH: <TIME>\n\nTIMER: evaluate operation took: <DURATION> (h:mm:ss) to complete.\n\n",
+  "stats": {
+   "valid_acc": [
+    0.4,
+    0.0,
+    1.0
+   ],
+   "valid_batches": 3.0,
+   "valid_loss": [
+    1.0882968110236284,
+    1.1520511724063072,
+    1.0576528959226104
+   ]
+  }
+ },
+ "evaluate_verbose": {
+  "output": "\nSTART: <TIME>\n\nVALIDATION: Batch-1 loss: 1.0883 accuracy: 0.4000\nVALIDATION: Batch-2 loss: 1.1521 accuracy: 0.0000\nVALIDATION: Batch-3 loss: 1.0577 accuracy: 1.0000\n\nFINISH: <TIME>\n\nTIMER: evaluate operation took: <DURATION> (h:mm:ss) to complete.\n\n",
+  "stats": {
+   "valid_acc": [
+    0.4,
+    0.0,
+    1.0
+   ],
+   "valid_batches": 3.0,
+   "valid_loss": [
+    1.0882968110236284,
+    1.1520511724063072,
+    1.0576528959226104
+   ]
+  }
+ },
+ "fit": {
+  "output": "\nSTART: <TIME>\n\n\rComputing: [###############------------------------------] 33% \rComputing: [##############################---------------] 67% \rComputing: [#############################################] 100% \r\n\nFINISH: <TIME>\n\nTIMER: fit operation took: <DURATION> (h:mm:ss) to complete.\n\n",
+  "stats": {
+   "train_acc": [
+    0.3,
+    0.26666666666666666,
+    0.43333333333333335
+   ],
+   "train_loss": [
+    1.099918869099375,
+    1.094200131068647,
+    1.0655875468057328
+   ],
+   "valid_acc": [],
+   "valid_loss": []
+  }
+ },
+ "fit_validation": {
+  "output": "\nSTART: <TIME>\n\n\rComputing: [###############------------------------------] 33% \rComputing: [##############################---------------] 67% \rComputing: [#############################################] 100% \r\n\nFINISH: <TIME>\n\nTIMER: fit operation took: <DURATION> (h:mm:ss) to complete.\n\n",
+  "stats": {
+   "train_acc": [
+    0.3,
+    0.26666666666666666,
+    0.43333333333333335
+   ],
+   "train_loss": [
+    1.099918869099375,
+    1.094200131068647,
+    1.0655875468057328
+   ],
+   "valid_acc": [
+    0.3333333333333333,
+    0.5,
+    0.5
+   ],
+   "valid_loss": [
+    1.0987973348929252,
+    1.08677786702759,
+    1.0747460293052853
+   ]
+  }
+ },
+ "fit_validation_verbose": {
+  "output": "\nSTART: <TIME>\n\nTRAINING: Epoch-1 loss: 1.0883 accuracy: 0.4000\nTRAINING: Epoch-1 loss: 1.1582 accuracy: 0.0000\nTRAINING: Epoch-1 loss: 1.0533 accuracy: 0.5000\nVALIDATION: Epoch-1 loss: 1.0988 accuracy: 0.3333\nTRAINING: Epoch-2 loss: 1.1091 accuracy: 0.2000\nTRAINING: Epoch-2 loss: 1.0687 accuracy: 0.6000\nTRAINING: Epoch-2 loss: 1.1048 accuracy: 0.0000\nVALIDATION: Epoch-2 loss: 1.0868 accuracy: 0.5000\nTRAINING: Epoch-3 loss: 1.0762 accuracy: 0.4000\nTRAINING: Epoch-3 loss: 1.0921 accuracy: 0.4000\nTRAINING: Epoch-3 loss: 1.0284 accuracy: 0.5000\nVALIDATION: Epoch-3 loss: 1.0747 accuracy: 0.5000\n\nFINISH: <TIME>\n\nTIMER: fit operation took: <DURATION> (h:mm:ss) to complete.\n\n",
+  "stats": {
+   "train_acc": [
+    0.3,
+    0.26666666666666666,
+    0.43333333333333335
+   ],
+   "train_loss": [
+    1.099918869099375,
+    1.094200131068647,
+    1.0655875468057328
+   ],
+   "valid_acc": [
+    0.3333333333333333,
+    0.5,
+    0.5
+   ],
+   "valid_loss": [
+    1.0987973348929252,
+    1.08677786702759,
+    1.0747460293052853
+   ]
+  }
+ },
+ "fit_verbose": {
+  "output": "\nSTART: <TIME>\n\nTRAINING: Epoch-1 loss: 1.0883 accuracy: 0.4000\nTRAINING: Epoch-1 loss: 1.1582 accuracy: 0.0000\nTRAINING: Epoch-1 loss: 1.0533 accuracy: 0.5000\nTRAINING: Epoch-2 loss: 1.1091 accuracy: 0.2000\nTRAINING: Epoch-2 loss: 1.0687 accuracy: 0.6000\nTRAINING: Epoch-2 loss: 1.1048 accuracy: 0.0000\nTRAINING: Epoch-3 loss: 1.0762 accuracy: 0.4000\nTRAINING: Epoch-3 loss: 1.0921 accuracy: 0.4000\nTRAINING: Epoch-3 loss: 1.0284 accuracy: 0.5000\n\nFINISH: <TIME>\n\nTIMER: fit operation took: <DURATION> (h:mm:ss) to complete.\n\n",
+  "stats": {
+   "train_acc": [
+    0.3,
+    0.26666666666666666,
+    0.43333333333333335
+   ],
+   "train_loss": [
+    1.099918869099375,
+    1.094200131068647,
+    1.0655875468057328
+   ],
+   "valid_acc": [],
+   "valid_loss": []
+  }
+ }
+}
