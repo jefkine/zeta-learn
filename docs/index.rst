@@ -18,7 +18,7 @@ it a useful resource for researchers and students.
 
 Find this project on `Github`_
 
-* **Python versions:** 3.5 and above
+* **Python versions:** 3.9 and above
 * **Free software:** MIT license
 
 .. _GitHub: https://github.com/jefkine/zeta-learn
