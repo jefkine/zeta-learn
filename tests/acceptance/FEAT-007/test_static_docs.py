@@ -89,9 +89,11 @@ def test_ac15_star_import_of_utils_gives_the_two_names():
 
 
 def test_ac15_the_version_is_unchanged():
-    """AC-15 / section 3: ztlearn.__version__ stays 2.0.0."""
+    """AC-15 / section 3: the version is well formed (the string is the dotted VERSION, VERSION is three ints) and at least 2.0.0; the exact release is checked by REL-001."""
     from ztlearn.__version__ import VERSION, __version__ as version_string
-    assert version_string == '2.0.0' and tuple(VERSION) == (2, 0, 0)
+    assert len(VERSION) == 3 and all(type(part) is int for part in VERSION)
+    assert version_string == '.'.join(map(str, VERSION))
+    assert tuple(VERSION) >= (2, 0, 0)
 
 
 def test_ac15_the_numpy_backend_import_does_not_import_torch():

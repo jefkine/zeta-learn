@@ -1,0 +1,17 @@
+# acceptance-lock task=REL-001
+# approved-by: jefkine <jefkine@gmail.com>
+# approved-at: 2026-12-19T06:40:29+00:00
+# git-sha: 103e62e
+b73466feaf101b885aa63faf059e81877253912a73ae7771a8aaa41615c7ab00  docs/specifications/REL-001.md
+bc36bf4c5798743bd455e550d8ec0df24254fbf1dace858bd68f82b00e084fd4  tests/acceptance/REL-001/MANUAL.md
+aedfaf3fefbc1722cc62e00682fb5fbb1413e0bdabfb1930fe615a2c0a5b2e1e  tests/acceptance/REL-001/conftest.py
+00fb5782d1d1897632369124a62d8e5d4dea2eef0e03a886dd1ae480a60c19e1  tests/acceptance/REL-001/files_103e62e.json
+75913f371c82ee004cf94395901f5c0dfc476b0fc0da3508f439bb444d0de720  tests/acceptance/REL-001/gen_stored.py
+b14e86c68011f938ef44e1e5dd938a745d9f61eaaa162322eb309c5b49d06e82  tests/acceptance/REL-001/locked_files_103e62e.json
+e20c40e12eb71d40269b84be35ac5833fdd01849fea4b603bd5ff8f6d0a1e0c3  tests/acceptance/REL-001/r1common.py
+d0ed42dc6e6a93d83c439c31c186c88bc44ee68611d72302947745ace2e70f07  tests/acceptance/REL-001/test_changed_tests.py
+115cd2b8e5f6ddbd7743cd6ee8e5eff1b863651e95d9c97cbae55fef8db04d84  tests/acceptance/REL-001/test_changelog.py
+7af838d8a630f2fb9115d7bf01d92feff0967ab0540af9f410df4413df0303a1  tests/acceptance/REL-001/test_readme.py
+306f9c61d3ba21bd5c9c8f7e32ee6cf2f22e0782f7945cefa4c8ec8c29e64df4  tests/acceptance/REL-001/test_suites.py
+b40b2e0e56cf211e36acad4f22fc1bc70d3310c90a3f2c4e9a8599c00bfee48d  tests/acceptance/REL-001/test_unchanged.py
+dd9eb52dce60d5e38a105d04af39e0da9db22a09b72a2d67b5a886e408d11a67  tests/acceptance/REL-001/test_version.py

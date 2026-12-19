@@ -263,9 +263,11 @@ def test_ac13_importing_gpt_on_numpy_does_not_import_torch():
 
 
 def test_ac13_the_version_is_unchanged():
-    """AC-13 / section 3: ztlearn.__version__ stays 2.0.0."""
+    """AC-13 / section 3: the version is well formed (the string is the dotted VERSION, VERSION is three ints) and at least 2.0.0; the exact release is checked by REL-001."""
     from ztlearn.__version__ import VERSION, __version__ as version_string
-    assert version_string == '2.0.0' and tuple(VERSION) == (2, 0, 0)
+    assert len(VERSION) == 3 and all(type(part) is int for part in VERSION)
+    assert version_string == '.'.join(map(str, VERSION))
+    assert tuple(VERSION) >= (2, 0, 0)
 
 
 # ------------------------------------------------------------------ docs

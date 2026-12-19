@@ -8,7 +8,7 @@ the use of straightforward algorithms and readily implemented examples making
 it a useful resource for researchers and students.
 
  * **Documentation:** https://zeta-learn.com
- * **Python versions:** 3.5 and above
+ * **Python versions:** 3.9 and above
  * **Free software:** MIT license
 
 Dependencies
@@ -56,6 +56,56 @@ generator: call ``backend.seed(n)`` for repeatable runs; ``np.random.seed`` has 
 
   for p in model.parameters():
       print(p.name, p.value.shape)   # dense_1/weights (8, 64) ...
+
+Transformer models (version 2.1)
+--------------------------------
+Version 2.1 adds attention and transformer layers (``MultiHeadAttention``, ``TransformerBlock``) and two
+models built from them. ``GPT`` is a decoder-only language model on integer tokens; ``generate`` extends a prompt
+one token at a time (``temperature = 0`` is greedy). ``Transformer`` is an encoder-decoder: its input is the source
+tokens followed by the decoder input tokens, ``seq2seq_pairs`` builds that input and the labels, and ``translate``
+writes the target for a source. Both output logits and compile with ``sparse_categorical_crossentropy`` by default.
+
+.. code-block:: python
+
+  from ztlearn import backend as B
+  from ztlearn.dl.models import GPT
+  from ztlearn.optimizers import register_opt
+  from ztlearn.utils import next_token_pairs
+
+  B.seed(1)
+  tokens = [i % 5 for i in range(200)]               # the repeating sequence 0 1 2 3 4 0 1 ...
+  x, y   = next_token_pairs(tokens, 8)
+
+  model = GPT(5, 8, 16, 1, 2)                        # vocab_size, max_length, embedding_dim, num_layers, num_heads
+  model.compile(optimizer = register_opt(optimizer_name = 'adam', lr = 0.01))
+  model.fit(x, y, batch_size = 32, epochs = 5)
+
+  print(model.generate([0, 1, 2], max_new_tokens = 5, temperature = 0))
+
+.. code-block:: python
+
+  import numpy as np
+
+  from ztlearn import backend as B
+  from ztlearn.dl.models import Transformer
+  from ztlearn.optimizers import register_opt
+  from ztlearn.utils import seq2seq_pairs
+
+  B.seed(1)
+  START  = 10                                        # the decoder's first input token
+  source = np.random.RandomState(1).randint(0, 10, (200, 4))
+  target = np.sort(source, axis = 1)                 # the task: sort the digits
+
+  x, y   = seq2seq_pairs(source, target, START)
+
+  model = Transformer(10, 11, 4, 4, 16, 1, 2)        # source_vocab, target_vocab, source_length, target_length,
+  model.compile(optimizer = register_opt(optimizer_name = 'adam', lr = 0.01))  # embedding_dim, num_layers, num_heads
+  model.fit(x, y, batch_size = 32, epochs = 5)
+
+  print(model.translate(source[:2], START))
+
+The examples ``examples/text/shakespeare/shakespeare_gpt.py`` and ``examples/text/seq2seq/seq2seq_transformer.py``
+train larger versions of these two models; see ``CHANGELOG.md`` for everything added in 2.1.
 
 Benchmarks
 ----------

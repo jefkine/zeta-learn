@@ -150,9 +150,11 @@ def _passed(proc):
 
 
 def test_ac21_version_is_unchanged():
-    """AC-21: ztlearn.__version__ is 2.0.0."""
-    from ztlearn.__version__ import __version__
-    assert __version__ == '2.0.0'
+    """AC-21: the version is well formed (the string is the dotted VERSION, VERSION is three ints) and at least 2.0.0; the exact release is checked by REL-001."""
+    from ztlearn.__version__ import VERSION, __version__ as version_string
+    assert len(VERSION) == 3 and all(type(part) is int for part in VERSION)
+    assert version_string == '.'.join(map(str, VERSION))
+    assert tuple(VERSION) >= (2, 0, 0)
 
 
 @pytest.mark.slow

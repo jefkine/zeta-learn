@@ -124,13 +124,16 @@ def test_ac28_conv_pool_suite_passes():
 
 
 def test_ac28_version_is_2_0_0():
-    """AC-28: ztlearn.__version__ is 2.0.0."""
+    """AC-28: the version is well formed (the string is the dotted VERSION, VERSION is three ints and the top-level ztlearn.__version__ agrees with the module's) and at least 2.0.0; the exact release is checked by REL-001."""
     import ztlearn
     from ztlearn.__version__ import VERSION, __version__ as version_string
     top = ztlearn.__version__
     if not isinstance(top, str):
         top = top.__version__
-    assert top == '2.0.0' and version_string == '2.0.0' and tuple(VERSION) == (2, 0, 0)
+    assert top == version_string
+    assert len(VERSION) == 3 and all(type(part) is int for part in VERSION)
+    assert version_string == '.'.join(map(str, VERSION))
+    assert tuple(VERSION) >= (2, 0, 0)
 
 
 # ------------------------------------------------------------------ AC-29

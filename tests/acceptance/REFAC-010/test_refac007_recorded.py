@@ -43,12 +43,12 @@ def test_ac17_the_recorded_data_file_is_byte_identical_to_the_committed_one():
 
 def test_ac17_the_other_refac007_files_are_untouched_except_test_recorded():
     """AC-17 / spec 7: against e2a2e47 only tests/acceptance/REFAC-007/test_recorded.py differs in the REFAC-007 folder
-    (the lock file is the human's)."""
+    (the lock file is the human's); test_static.py also differs since REL-001, in its version test only, which REL-001 AC-06 checks."""
     proc = subprocess.run(['git', 'diff', '--name-only', 'e2a2e47', '--', 'tests/acceptance/REFAC-007'],
                           capture_output = True, text = True, cwd = common.ROOT)
     assert proc.returncode == 0, proc.stderr
     changed = [l for l in proc.stdout.splitlines() if l.strip()]
-    assert set(changed) <= {'tests/acceptance/REFAC-007/test_recorded.py'}, changed
+    assert set(changed) <= {'tests/acceptance/REFAC-007/test_recorded.py', 'tests/acceptance/REFAC-007/test_static.py'}, changed
 
 
 def perturbed_copy(tmp_path, kind, factor = None, ulp = False):
