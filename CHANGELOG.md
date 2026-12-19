@@ -19,3 +19,9 @@ Added since 2.0.0: layers, a model family and examples for transformer language 
 - Backend: `sin`, `cos`, `erf`, `tril`, `cumsum`, `take_along_axis` and `argsort` on both backends, with rules for the numpy tape.
 
 The README also states the supported Python versions (3.9 and above) correctly and has a section on the new models.
+
+### Unreleased
+
+- `Trainer.fit` and `Trainer.evaluate` take a last argument `log` (default `True`, as before). With `log = False` the call prints nothing (no START, FINISH or TIMER lines, no progress bar) and returns the same statistics; `log` must be a `bool`, and `verbose = True` with `log = False` raises `ValueError`. `LogIfBusy` honours the `log` argument of the function it wraps.
+- `examples/text/seq2seq/seq2seq_transformer.py` defaults to `--lr 0.0003` and `--batch-size 32` for steadier training, and it and the Shakespeare example call `fit` with `log = False`.
+- `import ztlearn; ztlearn.__version__` is now the version string. As a consequence `import ztlearn.__version__ as m` now binds the string, not the module; use `from ztlearn.__version__ import VERSION, __version__` instead.

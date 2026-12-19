@@ -25,8 +25,8 @@ parser.add_argument('--embedding',  type = int,   default = 64,      help = 'emb
 parser.add_argument('--layers',     type = int,   default = 2,       help = 'num_layers (encoder blocks and decoder blocks)')
 parser.add_argument('--heads',      type = int,   default = 4,       help = 'num_heads')
 parser.add_argument('--epochs',     type = int,   default = 4,       help = 'training epochs')
-parser.add_argument('--batch-size', type = int,   default = 64,      help = 'batch size')
-parser.add_argument('--lr',         type = float, default = 0.001,   help = 'Adam learning rate')
+parser.add_argument('--batch-size', type = int,   default = 32,      help = 'batch size (default 32)')
+parser.add_argument('--lr',         type = float, default = 0.0003,  help = 'Adam learning rate (default 0.0003)')
 parser.add_argument('--positional', default = 'learned', choices = ['learned', 'sinusoidal'], help = 'how the model knows the position of a token')
 parser.add_argument('--show',       type = int,   default = 5,       help = 'number of held-out examples printed at the end (source -> output (target))')
 parser.add_argument('--seed',       type = int,   default = 1,       help = 'seed of the backend generator and of the data')
@@ -102,7 +102,8 @@ for epoch in range(args.epochs):
                           train_y,
                           batch_size      = args.batch_size,
                           epochs          = 1,
-                          validation_data = (valid_x, valid_y))
+                          validation_data = (valid_x, valid_y),
+                          log             = False)
 
     train_loss  = float(fit_stats['train_loss'][0]) / target_length
     valid_loss  = float(fit_stats['valid_loss'][0]) / target_length

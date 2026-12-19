@@ -22,6 +22,13 @@ class Trainer:
         if self.objective is None or self.optimizer is None:
             raise RuntimeError('{} called before compile: call compile(loss, optimizer) first'.format(method_name))
 
+    @staticmethod
+    def check_quiet(verbose, log):
+        if not isinstance(log, bool):
+            raise ValueError('log must be True or False, got {!r}'.format(log))
+        if verbose and not log:
+            raise ValueError('verbose = True contradicts log = False: log = False prints nothing')
+
     @LogIfBusy
     def fit(self,
                   train_data,
@@ -30,7 +37,16 @@ class Trainer:
                   epochs,
                   validation_data = (),
                   shuffle_data    = True,
-                  verbose         = False):
+                  verbose         = False,
+                  log             = True):
+
+        """ train for `epochs` epochs and return the loss and accuracy statistics.
+
+            log: True (default) prints the START, FINISH and TIMER lines and the progress bar;
+            False prints nothing and returns the same statistics. It must be a bool, and
+            verbose = True with log = False raises ValueError.
+        """
+        self.check_quiet(verbose, log)
 
         fit_stats = {'train_loss': [], 'train_acc': [], 'valid_loss': [], 'valid_acc': []}
 
@@ -64,7 +80,7 @@ class Trainer:
                 if verbose:
                     print('VALIDATION: Epoch-{} loss: {:2.4f} accuracy: {:2.4f}'.format(epoch_idx+1, val_loss, val_acc))
 
-            if not verbose:
+            if not verbose and log:
                 computebar(epochs, epoch_idx)
 
         return fit_stats
@@ -115,8 +131,17 @@ class Trainer:
                        test_label,
                        batch_size   = 128,
                        shuffle_data = True,
-                       verbose      = False):
-                       
+                       verbose      = False,
+                       log          = True):
+
+        """ evaluate the model on batches of the test data and return the loss and accuracy statistics.
+
+            log: True (default) prints the START, FINISH and TIMER lines and the progress bar;
+            False prints nothing and returns the same statistics. It must be a bool, and
+            verbose = True with log = False raises ValueError.
+        """
+        self.check_quiet(verbose, log)
+
         eval_stats = {'valid_batches' : num_batches(len(test_data), batch_size), 'valid_loss': [], 'valid_acc': []}
 
         for idx, (test_batch_data, test_batch_label) in enumerate(minibatches(test_data, test_label, batch_size, shuffle_data)):
@@ -127,7 +152,7 @@ class Trainer:
 
             if verbose:
                 print('VALIDATION: Batch-{} loss: {:2.4f} accuracy: {:2.4f}'.format(idx+1, loss, acc))
-            else:
+            elif log:
                 computebar(eval_stats['valid_batches'], idx)
 
         return eval_stats
