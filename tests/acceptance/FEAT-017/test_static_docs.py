@@ -22,6 +22,11 @@ import f17common as common
 FILES = common.stored('files_ca25cee.json')
 
 
+# Files that a later task changes on purpose, with the human's approval at that task's Gate A; an approved later task adds its names here.
+# REFAC-011: gpt.py, choice.py. FEAT-016: multihead.py, cross.py, block.py, decoder.py, encoder_decoder.py, models/transformer.py, objectives.py, utils/tokenizer.py.
+LATER_CHANGES = ['ztlearn/dl/models/gpt.py', 'ztlearn/dl/models/choice.py', 'ztlearn/dl/layers/attention/multihead.py', 'ztlearn/dl/layers/attention/cross.py', 'ztlearn/dl/layers/transformer/block.py', 'ztlearn/dl/layers/transformer/decoder.py', 'ztlearn/dl/layers/transformer/encoder_decoder.py', 'ztlearn/dl/models/transformer.py', 'ztlearn/objectives.py', 'ztlearn/utils/tokenizer.py']
+
+
 def current_files():
     out = {}
     for top in ('ztlearn', 'examples'):
@@ -47,7 +52,7 @@ def test_ac08_every_file_outside_section_7_has_its_digest_of_ca25cee():
     current = current_files()
     missing = [p for p in FILES if p not in current]
     assert missing == []
-    changed = [p for p in FILES if p not in common.SECTION_7_FILES and common.sha(open(current[p], 'rb').read()) != FILES[p]]
+    changed = [p for p in FILES if p not in common.SECTION_7_FILES and p not in LATER_CHANGES and common.sha(open(current[p], 'rb').read()) != FILES[p]]
     assert changed == []
 
 

@@ -16,6 +16,8 @@ def activation_names():
 def objective_names():
     from ztlearn.objectives import ObjectiveFunction
     # FEAT-004 section 7: the two names of the sparse objective take integer labels with one axis fewer, so the guard compares the registry without them (FEAT-004 AC-04 and AC-05 cover them)
+    # FEAT-016: the two names of the masked sparse objective are left out as well (FEAT-016 AC-06 covers them)
+    return sorted(n for n in ObjectiveFunction._functions if n not in ('sparse_categorical_crossentropy', 'scce', 'masked_sparse_categorical_crossentropy', 'masked_scce'))
     return sorted(n for n in ObjectiveFunction._functions if n not in ('sparse_categorical_crossentropy', 'scce'))   # the return below is kept, unchanged, for the lock
     return sorted(ObjectiveFunction._functions)
 

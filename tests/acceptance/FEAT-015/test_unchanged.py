@@ -49,8 +49,9 @@ def test_ac10_the_stored_data_is_that_of_5182212():
 
 
 # Listed files that a later task changes on purpose, with the human's approval at that task's Gate A (the file is re-locked); an approved later task
-# adds its names here. FEAT-017: trainer.py (the log argument of fit and evaluate).
-LATER_CHANGES = ['ztlearn/dl/models/trainer.py']
+# adds its names here. FEAT-017: trainer.py (the log argument of fit and evaluate). REFAC-011: gpt.py (greedy and sample call choice.py).
+# FEAT-016: multihead.py, cross.py, block.py, decoder.py (an optional mask argument of forward).
+LATER_CHANGES = ['ztlearn/dl/models/trainer.py', 'ztlearn/dl/models/gpt.py', 'ztlearn/dl/layers/attention/multihead.py', 'ztlearn/dl/layers/attention/cross.py', 'ztlearn/dl/layers/transformer/block.py', 'ztlearn/dl/layers/transformer/decoder.py']
 
 
 @pytest.mark.parametrize('path', sorted(FILES))

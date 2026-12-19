@@ -45,10 +45,18 @@ def test_ac09_the_stored_data_is_that_of_6b848b0():
         assert '__ztlearn__/format' in rec['weight_keys']
 
 
+# Listed files that a later task changes on purpose, with the human's approval at that task's Gate A (the file is re-locked); an approved later task
+# adds its names here. FEAT-016: multihead.py and block.py (an optional mask argument of forward).
+LATER_CHANGES = ['ztlearn/dl/layers/attention/multihead.py', 'ztlearn/dl/layers/transformer/block.py']
+
+
 @pytest.mark.parametrize('path', sorted(FILES))
 def test_ac09_the_five_files_are_byte_identical_to_6b848b0(path):
     """AC-09 / section 6: the file has the sha256 it has at 6b848b0 (the new layers are written in new files and use the functions of
     attention/functions.py without changing them)."""
+    if path in LATER_CHANGES:
+        assert os.path.isfile(os.path.join(ROOT, path)), path
+        return
     with open(os.path.join(ROOT, path), 'rb') as f:
         assert hashlib.sha256(f.read()).hexdigest() == FILES[path], path
 

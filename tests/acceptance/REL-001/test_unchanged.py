@@ -15,7 +15,9 @@ LINES_KEY    = '__version_lines__'
 
 # Library files that a later task changes on purpose, each with the human's approval at that task's Gate A (the file is re-locked). Every other file
 # stays pinned to 103e62e. An approved later task adds its names here (FEAT-017: the log argument of fit and evaluate, the top-level version string).
-LATER_CHANGES = ['ztlearn/__init__.py', 'ztlearn/dl/models/trainer.py', 'ztlearn/utils/time_deco_utils.py']
+# REFAC-011 (one token-choice implementation): gpt.py, choice.py. FEAT-016 (padding masks): multihead.py, cross.py, block.py, decoder.py, encoder_decoder.py,
+# models/transformer.py, objectives.py (the masked loss), utils/tokenizer.py (seq2seq_pairs). Each of these is approved at that later task's Gate A.
+LATER_CHANGES = ['ztlearn/__init__.py', 'ztlearn/dl/models/trainer.py', 'ztlearn/utils/time_deco_utils.py', 'ztlearn/dl/models/gpt.py', 'ztlearn/dl/models/choice.py', 'ztlearn/dl/layers/attention/multihead.py', 'ztlearn/dl/layers/attention/cross.py', 'ztlearn/dl/layers/transformer/block.py', 'ztlearn/dl/layers/transformer/decoder.py', 'ztlearn/dl/layers/transformer/encoder_decoder.py', 'ztlearn/dl/models/transformer.py', 'ztlearn/objectives.py', 'ztlearn/utils/tokenizer.py']
 
 
 def stored_files():

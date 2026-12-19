@@ -1,7 +1,7 @@
 # acceptance-lock task=FEAT-015
 # approved-by: jefkine <jefkine@gmail.com>
-# approved-at: 2026-12-19T08:18:38+00:00
-# git-sha: ca25cee
+# approved-at: 2026-12-19T12:59:15+00:00
+# git-sha: 6b19be5
 5152d530e51fb9fbb1b7d58f541379c082960590bf84cc7c6d090b9121cce600  docs/specifications/FEAT-015.md
 0d7ce1f18be0c4ba0f59ce8a6e7cb8804c99e9cea7e3624e55d66af2fd4712ea  tests/acceptance/FEAT-015/MANUAL.md
 f497dc3f201ed158838bc01b53ed44e0d68a659d92996f4034a54ec5f0179ef8  tests/acceptance/FEAT-015/backend_all_5182212.json
@@ -18,11 +18,11 @@ f12a7dab8d223eb5f7808f327546017cea051c45838b24c5693692cc0519b6b4  tests/acceptan
 2a985f0a9867dbe02f581b8cd887a144eefc5862fc08ac39d3fb4cfb33bd5c85  tests/acceptance/FEAT-015/test_example.py
 c14b175c7618fe9f285b9fdc152884bec77fbd302b55e59f6b09d1e539dbd0f3  tests/acceptance/FEAT-015/test_forward.py
 e84e399502320929b61073457f613a3ad0923c87cc5e3ea09f147e43d1345078  tests/acceptance/FEAT-015/test_gradients.py
-aeb2d599bc462d2b158fe38e2aa018e514fa9052ff6e04882dece5d77ae73d52  tests/acceptance/FEAT-015/test_interface.py
+5be2472934c6ebf0440c745474dae135617d546f94792d935af6a10398c661db  tests/acceptance/FEAT-015/test_interface.py
 57be4b85a661bcdceeafa0b74118f72638b5873fe247ad5f9cef65a99ceac1b3  tests/acceptance/FEAT-015/test_pairs.py
 df140883c5b0f068890aae60f4bfc7472385df88bf826d84b293499e72a51059  tests/acceptance/FEAT-015/test_static_docs.py
 60e7b3f176db2572cc85d674fbf83edb91f1dd5d4cc6cd18ea1e97d58857f90d  tests/acceptance/FEAT-015/test_suites.py
 5d721ea3cb8518ccfd90936e6485cbf1ecfc4e364a337fcea82c39e9ee158eff  tests/acceptance/FEAT-015/test_training.py
 4b2fb6f23b6fe9b69362b8beab0eac00cbc9cc8e76ecfd606b48d0a9f3429ab1  tests/acceptance/FEAT-015/test_translate.py
-91d1d4c1534f24a8b215db197d2f07636072e357894349e24c3341bc1d0d7384  tests/acceptance/FEAT-015/test_unchanged.py
+585680612c50c7b62f791830c1b68d3269779664871b8a559723e36570becbd6  tests/acceptance/FEAT-015/test_unchanged.py
 b1b288c9afdf8fe41af0cb0fe56f2c94bc3d9d5e6ec8590636fa463f01c296eb  tests/acceptance/FEAT-015/tokenizer_5182212.json

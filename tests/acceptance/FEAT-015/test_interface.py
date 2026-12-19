@@ -78,7 +78,8 @@ def test_ac01_transformer_constructor_has_the_arguments_and_defaults_of_section_
 
 def test_ac01_translate_compile_and_seq2seq_pairs_have_the_signatures_of_section_4():
     """AC-01: translate(source, start_token, max_new_tokens = None, temperature = 0.0, top_k = None) (the temperature default is a float),
-    compile(loss = 'sparse_categorical_crossentropy', optimizer = {}) and seq2seq_pairs(source, target, start_token) (no defaults)."""
+    compile(loss = 'sparse_categorical_crossentropy', optimizer = {}) and seq2seq_pairs(source, target, start_token) (no defaults). The loss default may also be
+    None (FEAT-016: the masked loss is chosen when pad_token is set, this one otherwise); the later arguments end_token and pad_token are tolerated."""
     from ztlearn.dl.models import Transformer
     from ztlearn.utils import seq2seq_pairs
     t = list(inspect.signature(Transformer.translate).parameters.items())[1:]
@@ -86,7 +87,7 @@ def test_ac01_translate_compile_and_seq2seq_pairs_have_the_signatures_of_section
     assert [p.default for _, p in t][:5] == [EMPTY, EMPTY, None, 0.0, None]
     assert type(t[3][1].default) is float
     c = list(inspect.signature(Transformer.compile).parameters.items())[1:]
-    assert [n for n, _ in c][:2] == ['loss', 'optimizer'] and c[0][1].default == 'sparse_categorical_crossentropy' and c[1][1].default == {}
+    assert [n for n, _ in c][:2] == ['loss', 'optimizer'] and c[0][1].default in ('sparse_categorical_crossentropy', None) and c[1][1].default == {}   # None: FEAT-016, approved at its Gate A
     s = list(inspect.signature(seq2seq_pairs).parameters.items())
     assert [n for n, _ in s][:3] == ['source', 'target', 'start_token'] and all(p.default is EMPTY for _, p in s[:3])
 

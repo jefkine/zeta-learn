@@ -30,8 +30,9 @@ STORED = common.stored('locked_files_ca25cee.json')
 
 REL    = 'tests/acceptance/REL-001/test_unchanged.py'
 F15    = 'tests/acceptance/FEAT-015/test_unchanged.py'
-APPROVED = {REL: ['ztlearn/__init__.py', 'ztlearn/dl/models/trainer.py', 'ztlearn/utils/time_deco_utils.py'],
-            F15: ['ztlearn/dl/models/trainer.py']}
+# later tasks add names with their own approval: REFAC-011 (gpt.py, choice.py) and FEAT-016 (the attention, block, decoder, encoder-decoder, transformer, objectives and tokenizer files)
+APPROVED = {REL: ['ztlearn/__init__.py', 'ztlearn/dl/models/trainer.py', 'ztlearn/utils/time_deco_utils.py', 'ztlearn/dl/models/gpt.py', 'ztlearn/dl/models/choice.py', 'ztlearn/dl/layers/attention/multihead.py', 'ztlearn/dl/layers/attention/cross.py', 'ztlearn/dl/layers/transformer/block.py', 'ztlearn/dl/layers/transformer/decoder.py', 'ztlearn/dl/layers/transformer/encoder_decoder.py', 'ztlearn/dl/models/transformer.py', 'ztlearn/objectives.py', 'ztlearn/utils/tokenizer.py'],
+            F15: ['ztlearn/dl/models/trainer.py', 'ztlearn/dl/models/gpt.py', 'ztlearn/dl/layers/attention/multihead.py', 'ztlearn/dl/layers/attention/cross.py', 'ztlearn/dl/layers/transformer/block.py', 'ztlearn/dl/layers/transformer/decoder.py']}
 # the replaced line of the REL-001 file: new text -> old text (undo the approved change; the digest of the result must be the stored one)
 UNDO = {REL: lambda s: s.replace(' and p not in LATER_CHANGES and ', ' and ', 1)}
 # the three lines inserted in the FEAT-015 test
@@ -172,7 +173,7 @@ def test_ac09_rel001_the_pin_passes_on_a_pristine_copy_and_when_an_allowed_file_
     assert code == 0 and '1 passed' in last, out[-1500:]
 
 
-@pytest.mark.parametrize('rel', ['ztlearn/backend/numpy_backend.py', 'ztlearn/dl/models/gpt.py', 'ztlearn/utils/__init__.py', 'ztlearn/dl/models/sequential.py',
+@pytest.mark.parametrize('rel', ['ztlearn/backend/numpy_backend.py', 'ztlearn/dl/models/decisions.py', 'ztlearn/utils/__init__.py', 'ztlearn/dl/models/sequential.py',
                                  'ztlearn/dl/models/__init__.py', 'ztlearn/differentiation/__init__.py'])
 def test_ac09_rel001_the_pin_still_fails_when_another_pinned_file_changes(tmp_path, rel):
     """AC-09: on a copy, a line appended to any other pinned file (backend, GPT, utils, Sequential, ...) makes the REL-001 digest test fail, while the allowed files changed too."""
@@ -204,10 +205,10 @@ def test_ac09_feat015_the_pin_passes_when_trainer_changes_and_fails_when_another
     append(root, 'ztlearn/dl/models/trainer.py')
     code, last, out = pytest_in(root, F15_FILE, ['-k', 'byte_identical'])
     assert code == 0 and last.startswith('13 passed'), out[-1500:]
-    append(root, 'ztlearn/dl/models/gpt.py')
+    append(root, 'ztlearn/dl/models/decisions.py')
     code, last, out = pytest_in(root, F15_FILE, ['-k', 'byte_identical'])
     assert code != 0 and last.startswith('1 failed, 12 passed'), out[-1500:]
-    shutil.copy(os.path.join(common.ROOT, 'ztlearn/dl/models/gpt.py'), os.path.join(root, 'ztlearn/dl/models/gpt.py'))
+    shutil.copy(os.path.join(common.ROOT, 'ztlearn/dl/models/decisions.py'), os.path.join(root, 'ztlearn/dl/models/decisions.py'))
     append(root, 'ztlearn/dl/models/sequential.py')
     code, last, out = pytest_in(root, F15_FILE, ['-k', 'byte_identical'])
     assert code != 0 and last.startswith('1 failed, 12 passed'), out[-1500:]

@@ -48,7 +48,7 @@ def test_ac06_the_defaults_in_the_file_are_the_new_lr_and_batch_size_and_the_oth
     """AC-06 / FR-01: --lr has default 0.0003 and --batch-size 32 (the numbers, read with ast); every other option keeps the default of ca25cee (same set of options)."""
     got = defaults_in_file()
     assert got['--lr'] == [0.0003] and got['--batch-size'] == [32], got
-    assert sorted(o for o in got if o != '--help') == sorted(OLD)
+    assert sorted(o for o in got if o not in ('--help', '--min-digits')) == sorted(OLD)   # --min-digits: added by a later task (FEAT-016), approved at its Gate A
     for option, default in OLD.items():
         if option not in ('--lr', '--batch-size'):
             assert [repr(v) for v in got[option]] == [default], (option, got[option], default)

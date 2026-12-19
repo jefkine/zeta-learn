@@ -14,6 +14,18 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 
+# Names that a later task adds to the objective registry (FEAT-016: the masked sparse objective), with the human's approval at that task's Gate A.
+# This suite specifies the registry of 30df9ec (15 earlier names + the two sparse names), so it sees the registry without them.
+LATER_OBJECTIVE_NAMES = ('masked_sparse_categorical_crossentropy', 'masked_scce')
+
+
+@pytest.fixture(autouse = True)
+def registry_without_later_names(monkeypatch):
+    from ztlearn.objectives import ObjectiveFunction
+    monkeypatch.setattr(ObjectiveFunction, '_functions', {k: v for k, v in ObjectiveFunction._functions.items() if k not in LATER_OBJECTIVE_NAMES})
+    yield
+
+
 @pytest.fixture(autouse = True)
 def restore_global_state():
     from ztlearn import backend as B

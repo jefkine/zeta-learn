@@ -1,0 +1,20 @@
+# acceptance-lock task=REFAC-011
+# approved-by: jefkine <jefkine@gmail.com>
+# approved-at: 2026-12-19T13:00:13+00:00
+# git-sha: 6b19be5
+27b5dd5bf1536608136af76003adceaad5578a0673ab401ce26aeae6fee53967  docs/specifications/REFAC-011.md
+3fcc316f32d3d2ab9c580c02bc229379ecddd6440ff466753bbaf0ba4d1cb5c0  tests/acceptance/REFAC-011/MANUAL.md
+bf39f0334e297081d14b74e1d32e8824821edd7033c98a86a3257f90106b2e52  tests/acceptance/REFAC-011/conftest.py
+18e651b83aad5fea318f3774c498b738a23cb3865982c70a83fb4b1eb1e581da  tests/acceptance/REFAC-011/files_6b19be5.json
+378191355b99800a08469c5145588fada5a6f481e469021d0f9077044b578d39  tests/acceptance/REFAC-011/gen_stored.py
+6228caa7282e6356ea5d9b08edef0aebd536f322cb7c1ae439ff0042924cd888  tests/acceptance/REFAC-011/locked_files_6b19be5.json
+691f2ca445adad13d4c7cf3fc3e7a391a944bc317b1181dab65f4e65771ba42f  tests/acceptance/REFAC-011/r11common.py
+da6845ca0f3117a23dbcdd5c0578aba2a9dfebf2afaaf948c9303fb815466805  tests/acceptance/REFAC-011/sources_6b19be5.json
+b7e81baa71c122d04b26444e5eddd955a8fc2b9940e44dfd6e6d790b517aedee  tests/acceptance/REFAC-011/test_changed_tests.py
+9d9af9f3f63c777b52e7159e8b12263bc165e60de5df2e6ebb2f697dd0074733  tests/acceptance/REFAC-011/test_generate.py
+77c2b1ed899e278da122fb6c27e4263b0416c0e28a1636e5220827cff533c703  tests/acceptance/REFAC-011/test_interface.py
+9ddd6108b5ce64f84e45f175157332bbddf9bf3c84b1e407e8a3d4973126ad57  tests/acceptance/REFAC-011/test_static.py
+702b449113b907056e6f96bd4e6e29ca7b9037829c077d187c9adcae4df55395  tests/acceptance/REFAC-011/test_suites.py
+5aa0c724771b003a005cd23908a16ed6d60a701225e6c0102e2b5469cd2fb7b3  tests/acceptance/REFAC-011/test_torch.py
+42de3accc581f49d6eed9ff5cfbf5be91f4c1b02125568e434d5fd9369a03434  tests/acceptance/REFAC-011/tokens_numpy_6b19be5.json
+a4406ba8a39484faec75144be731af52f737fbb4453599907145ad48b292bca8  tests/acceptance/REFAC-011/tokens_torch_6b19be5.json

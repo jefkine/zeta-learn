@@ -1,11 +1,11 @@
 # acceptance-lock task=FEAT-004
 # approved-by: jefkine <jefkine@gmail.com>
-# approved-at: 2026-12-16T05:14:33+00:00
-# git-sha: 69cd74e
+# approved-at: 2026-12-19T13:00:02+00:00
+# git-sha: 6b19be5
 ed1d049a38f8d9bbec5aeb448f682ff42018e5dd3e9c60ec818bc75e320ccd08  docs/specifications/FEAT-004.md
 e3bc6ecdf089759e444dd960d9961c5135e9c87aab641b0f6198d1b8818f4e88  tests/acceptance/FEAT-004/MANUAL.md
 f497dc3f201ed158838bc01b53ed44e0d68a659d92996f4034a54ec5f0179ef8  tests/acceptance/FEAT-004/backend_all_30df9ec.json
-56b7f20306728a34a8c0fec945023f4ceea154dbd637cdd07e331da1eb323bcd  tests/acceptance/FEAT-004/conftest.py
+1275c8d318844069491612e008c878882c39494ba41a2b0ca0a52c1d98f3be51  tests/acceptance/FEAT-004/conftest.py
 e7087a88cacdbef9fb501445fcef2f782a360f11fda82ea3b4fc93de21d509e0  tests/acceptance/FEAT-004/f4common.py
 c345343cab1b7eb0b82abefedef2a54cd01ede55dc38b6c94dec4182de9e8652  tests/acceptance/FEAT-004/gen_stored.py
 f2bc109c68b0ea4093b5557c086878a154d271e1b643472e5502ec5dd99bc8ce  tests/acceptance/FEAT-004/locked_files_30df9ec.json
