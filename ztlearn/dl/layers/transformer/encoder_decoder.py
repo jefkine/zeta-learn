@@ -50,8 +50,18 @@ class EncoderDecoder(Layer):
     ``encode(source, training = False)``: ``source`` of shape ``(N, S)``; returns the memory ``(N, S, D)``:
     ``encoder_norm(encoder_n(... encoder_1(source_positions(source_embedding(source)))))``.
 
-    ``decode(target, memory, training = False)``: ``target`` of shape ``(N, t)``; returns ``(N, t, D)``:
-    ``h = target_positions(target_embedding(target))``, then ``h = decoder_i([h, memory])`` for each ``i``.
+    ``decode(target, memory, training = False, source_mask = None)``: ``target`` of shape ``(N, t)``; returns ``(N, t, D)``:
+    ``h = target_positions(target_embedding(target))``, then ``h = decoder_i([h, memory])`` for each ``i``. ``source_mask`` is
+    an ``(N, S)`` mask given to the cross-attention of every decoder block (non-zero: real); when it is ``None`` the mask that the
+    last ``encode`` remembered is used (none without ``pad_token``).
+
+    ``pad_token``: ``None`` (the default, no masks) or a whole number in ``[0, source_vocab)`` and ``[0, target_vocab)``, the id that
+    pads the source on the right (one id for both sides). Then ``encode`` builds the source mask ``source != pad_token`` itself,
+    remembers it, and gives it to every encoder block (as ``mask``: padded source positions are not attended to) and, through
+    ``decode``, to every decoder block (as ``context_mask``). Every source row needs one real token (``ValueError`` otherwise). The
+    decoder's own attention gets no padding mask: targets are padded on the right, and the causal mask already keeps a real position from
+    seeing the padding after it; the loss must ignore the padded labels (``masked_sparse_categorical_crossentropy``). A pad token adds
+    no parameter.
 
     ``forward(inputs, training = False)`` is ``decode(inputs[:, S:], encode(inputs[:, :S]))``.
 
@@ -68,6 +78,7 @@ class EncoderDecoder(Layer):
         num_heads: attention heads, a divisor of ``embedding_dim``
         positional: ``'learned'`` or ``'sinusoidal'``
         normalization: ``'layer'`` or ``'rms'``
+        pad_token: ``None`` or the id of the padding token (see above)
 
     References:
         [1] Attention Is All You Need
@@ -87,7 +98,8 @@ class EncoderDecoder(Layer):
                        dropout       = 0.0,
                        normalization = 'layer',
                        positional    = 'learned',
-                       input_shape   = None):
+                       input_shape   = None,
+                       pad_token     = None):
 
         source_vocab  = check_integer('source_vocab',  source_vocab)
         target_vocab  = check_integer('target_vocab',  target_vocab)
@@ -108,6 +120,13 @@ class EncoderDecoder(Layer):
         if isinstance(dropout, bool) or not isinstance(dropout, numbers.Real) or not 0 <= dropout < 1:
             raise ValueError('dropout must be a real number with 0 <= dropout < 1, got {!r}'.format(dropout))
 
+        if pad_token is not None:
+            if isinstance(pad_token, bool) or not isinstance(pad_token, numbers.Integral) or not 0 <= pad_token < min(source_vocab, target_vocab):
+                raise ValueError('pad_token must be None or an integer in [0, {}) (inside both vocabularies), got {!r}'.format(min(source_vocab, target_vocab), pad_token))
+
+            pad_token = int(pad_token)
+
+        self.pad_token     = pad_token
         self.source_vocab  = source_vocab
         self.target_vocab  = target_vocab
         self.source_length = source_length
@@ -125,6 +144,7 @@ class EncoderDecoder(Layer):
 
         self.encoder_layers = []
         self.decoder_layers = []
+        self.source_mask    = None # (N, S) array of the last encode with a pad token
         self.input_size     = None # shape of the last input, for the gradient that backward returns
 
     @property
@@ -138,6 +158,8 @@ class EncoderDecoder(Layer):
         shape = self.input_shape
         if len(shape) != 1 or isinstance(shape[0], bool) or not isinstance(shape[0], numbers.Integral) or shape[0] <= self.source_length:
             raise ValueError('EncoderDecoder needs an input shape (L,) with L > source_length ({}), got {}'.format(self.source_length, str(tuple(shape))))
+
+        self.source_mask = None
 
         source_length = self.source_length
         target_length = int(shape[0]) - source_length
@@ -175,21 +197,34 @@ class EncoderDecoder(Layer):
         if source.shape[-1] != self.source_length:
             raise ValueError('source must have source_length = {} tokens per row, got {}'.format(self.source_length, source.shape[-1]))
 
+        self.source_mask = None
+        if self.pad_token is not None:
+            self.source_mask = B.astype(B.detach(source) != self.pad_token, 'int64')
+
         hidden = self.source_positions_layer.forward(self.source_embedding_layer.forward(source, training), training)
         for block in self.encoder_layers:
-            hidden = block.forward(hidden, training)
+            if self.source_mask is None:
+                hidden = block.forward(hidden, training)
+            else:
+                hidden = block.forward(hidden, training, mask = self.source_mask)
 
         return self.encoder_norm_layer.forward(hidden, training)
 
-    def decode(self, target, memory, training = False):
+    def decode(self, target, memory, training = False, source_mask = None):
         """ the decoder output ``(N, t, D)`` of target tokens ``(N, t)`` given the memory of the source """
 
         if target.shape[-1] < 1 or target.shape[-1] > self.target_length():
             raise ValueError('target must have from 1 to {} tokens per row, got {}'.format(self.target_length(), target.shape[-1]))
 
+        if source_mask is None:
+            source_mask = self.source_mask
+
         hidden = self.target_positions_layer.forward(self.target_embedding_layer.forward(target, training), training)
         for block in self.decoder_layers:
-            hidden = block.forward([hidden, memory], training)
+            if source_mask is None:
+                hidden = block.forward([hidden, memory], training)
+            else:
+                hidden = block.forward([hidden, memory], training, context_mask = source_mask)
 
         return hidden
 

@@ -36,6 +36,11 @@ class DecoderBlock(Layer):
     every position sees the whole context. ``attention_weights`` is that of the ``attention`` sublayer and
     ``cross_attention_weights`` that of the ``cross_attention`` sublayer (both ``None`` before the first forward pass).
 
+    ``forward([x, context], training = False, context_mask = None)`` takes an optional ``context_mask`` of shape ``(N, S)`` (non-zero: a real
+    context position, 0: padding), given to the ``cross_attention`` sublayer: padded context positions get the weight exactly 0. Every row
+    needs a real position. The block's own attention gets no padding mask: with the targets padded on the right the causal mask already keeps
+    every real position from seeing later padding. With ``context_mask = None`` the sublayer is called as without the argument.
+
     Backward, for the upstream gradient ``g`` of ``y``, returns the list ``[grad_x, grad_context]``:
 
     ``g_b = g + norm_3.backward(feed_forward.backward(drop_3.backward(g)))``
@@ -116,7 +121,7 @@ class DecoderBlock(Layer):
             self.dropout_2_layer = self.build_sublayer('dropout_2', Dropout(self.dropout), shape_x)
             self.dropout_3_layer = self.build_sublayer('dropout_3', Dropout(self.dropout), shape_x)
 
-    def forward(self, inputs, training = False):
+    def forward(self, inputs, training = False, context_mask = None):
         x, context = check_pair_inputs(type(self).__name__, inputs)
 
         branch = self.attention_layer.forward(self.norm_1_layer.forward(x, training), training)
@@ -125,7 +130,11 @@ class DecoderBlock(Layer):
 
         first = x + branch
 
-        branch = self.cross_attention_layer.forward([self.norm_2_layer.forward(first, training), context], training)
+        pair = [self.norm_2_layer.forward(first, training), context]
+        if context_mask is None:
+            branch = self.cross_attention_layer.forward(pair, training)
+        else:
+            branch = self.cross_attention_layer.forward(pair, training, context_mask = context_mask)
         if self.dropout_2_layer is not None:
             branch = self.dropout_2_layer.forward(branch, training)
 

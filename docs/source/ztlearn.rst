@@ -51,6 +51,12 @@ The objective ``sparse_categorical_crossentropy`` (short name ``scce``, class
 loss is the mean over the batch of the sum over the other axes. ``Trainer`` passes the labels as
 int64 arrays; every other objective still gets float labels.
 
+The objective ``masked_sparse_categorical_crossentropy`` (short name ``masked_scce``, class
+``MaskedSparseCategoricalCrossEntropy``) is the same, except that a label of ``-1`` (``ignore_label``) marks a
+padded position: it gives no loss, exactly zero gradient and is not counted in the accuracy. The loss is
+``-1/N`` times the sum of ``log p[y]`` over the positions whose label is not ``-1``; with no ``-1`` it equals
+``scce``, and when every label is ``-1`` the loss is 0.0. A label below ``-1`` or at or above ``C`` raises ``IndexError``.
+
 .. automodule:: ztlearn.objectives
     :noindex:
     :members:

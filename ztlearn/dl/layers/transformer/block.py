@@ -39,6 +39,10 @@ class TransformerBlock(Layer):
     sublayer, ``MultiHeadAttention(num_heads, causal = causal, rotary = rotary)``, which then rotates the query and
     key of each head by position (RoPE); no parameter is added. The value is kept as the attribute ``rotary``.
 
+    ``forward(inputs, training = False, mask = None)`` takes an optional key mask ``mask`` of shape ``(N, T)`` (non-zero: a real position,
+    0: padding), given to the ``attention`` sublayer: padded positions get the attention weight exactly 0 (see ``MultiHeadAttention``).
+    Every row needs a real position. With ``mask = None`` the sublayer is called as without the argument.
+
     Backward, for the upstream gradient ``g``:
 
     ``g_a = g + norm_2.backward(feed_forward.backward(drop_2.backward(g)))``
@@ -121,8 +125,13 @@ class TransformerBlock(Layer):
             self.dropout_1_layer = self.build_sublayer('dropout_1', Dropout(self.dropout), self.input_shape)
             self.dropout_2_layer = self.build_sublayer('dropout_2', Dropout(self.dropout), self.input_shape)
 
-    def forward(self, inputs, training = False):
-        branch = self.attention_layer.forward(self.norm_1_layer.forward(inputs, training), training)
+    def forward(self, inputs, training = False, mask = None):
+        normed = self.norm_1_layer.forward(inputs, training)
+        if mask is None:
+            branch = self.attention_layer.forward(normed, training)
+        else:
+            branch = self.attention_layer.forward(normed, training, mask = mask)
+
         if self.dropout_1_layer is not None:
             branch = self.dropout_1_layer.forward(branch, training)
 

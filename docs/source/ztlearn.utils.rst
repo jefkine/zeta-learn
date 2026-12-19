@@ -21,7 +21,9 @@ as in the statistics returned by ``fit``.
 
 ``seq2seq_pairs(source, target, start_token)`` prepares the training data of ``Transformer``. ``source`` ``(N, S)`` and ``target``
 ``(N, T)`` are integer arrays; it returns ``inputs`` ``(N, S + T)``, with ``inputs[i] = source[i] ++ [start_token] ++ target[i, :T - 1]``
-(the target shifted right by one, teacher forcing), and ``labels`` equal to ``target``, both numpy int64 arrays.
+(the target shifted right by one, teacher forcing), and ``labels`` equal to ``target``, both numpy int64 arrays. With ``pad_token`` (the id that pads the sequences on the right)
+``labels`` has ``-1`` wherever the target is the pad token, the label that ``masked_sparse_categorical_crossentropy`` ignores; a target row
+with a real token after a pad token, and ``start_token`` equal to ``pad_token``, raise ``ValueError``.
 
 The example ``examples/text/seq2seq/seq2seq_transformer.py`` trains a ``Transformer`` on a generated task (``--task sort``,
 ``reverse`` or ``add``; ``add`` needs many more epochs) and prints, per epoch, the loss per token and the exact match of

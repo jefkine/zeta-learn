@@ -632,6 +632,128 @@ class SparseCategoricalCrossEntropy(Objective):
         return self.__class__.__name__
 
 
+class MaskedSparseCategoricalCrossEntropy(SparseCategoricalCrossEntropy):
+
+    """
+    **Masked Sparse Categorical Cross Entropy**
+
+    As Sparse Categorical Cross Entropy (LOGITS in, integer labels, no softmax layer),
+    except that a label of ignore_label = -1 marks a position that is ignored: it
+    gives no loss, exactly zero gradient and is not counted in the accuracy. It is
+    meant for padded sequences, where the padded target positions get the label -1
+    (see seq2seq_pairs with pad_token). Without a label -1 it equals
+    Sparse Categorical Cross Entropy.
+
+    With z the logits of shape (N, C) or (N, T, C), y the labels of shape (N,) or
+    (N, T) and R the set of positions with y >= 0:
+
+        loss        = -1/N * sum over R of log p[..., y]
+        d loss / dz = (softmax(z) - onehot(y)) / N at the positions of R, exactly 0 elsewhere
+        accuracy    = mean over R of (argmax(z) == y), 0.0 when R is empty
+
+    When every label is ignored the loss is 0.0 and the gradient is all zeros. A label
+    below -1 or at or above C raises IndexError, labels of the wrong shape and logits
+    that are not 2-D or 3-D raise ValueError.
+
+    References:
+        [1] Cross Entropy
+            * [Wikipedia Article] https://en.wikipedia.org/wiki/Cross_entropy
+    """
+
+    ignore_label = -1 # the label of a position that is ignored
+
+    def prepare_labels(self, predictions, targets):
+
+        """ checks the logits and labels and returns the labels as an int64 array (ignored positions still hold -1) """
+
+        if B.ndim(predictions) not in (2, 3):
+            raise ValueError('logits must be 2-D (N, C) or 3-D (N, T, C), got {} dimension(s)'.format(B.ndim(predictions)))
+
+        labels = B.asarray(targets, dtype = MaskedSparseCategoricalCrossEntropy.label_dtype)
+
+        if B.shape(labels) != B.shape(predictions)[:-1]:
+            raise ValueError('labels must have shape {} for logits of shape {}, got {}'.format(B.shape(predictions)[:-1],
+                                                                                               B.shape(predictions),
+                                                                                               B.shape(labels)))
+
+        if bool(B.any(labels < self.ignore_label)) or bool(B.any(labels >= B.shape(predictions)[-1])):
+            raise IndexError('labels must be {} or in [0, {})'.format(self.ignore_label, B.shape(predictions)[-1]))
+
+        return labels
+
+    def real_positions(self, labels, dtype):
+
+        """ an array of ones at the positions with a label of at least 0 and zeros at the ignored ones """
+
+        return B.astype(labels != self.ignore_label, dtype)
+
+    def loss(self, predictions, targets, np_type):
+
+        """
+        Applies the loss to logits and integer labels provided, over the positions whose label is not -1
+
+        Args:
+            predictions (numpy.array): the logits, shape (N, C) or (N, T, C)
+            targets     (numpy.array): the integer labels, shape (N,) or (N, T), -1 for an ignored position
+
+        Returns:
+            numpy.array: -1/N * the sum of log p[y] over the positions that are not ignored
+        """
+
+        labels = self.prepare_labels(predictions, targets)
+        real   = self.real_positions(labels, B.dtype(predictions))
+        safe   = B.where(labels != self.ignore_label, labels, B.zeros_like(labels))
+
+        shifted   = predictions - B.max(B.detach(predictions), axis = -1, keepdims = True)
+        log_probs = shifted - B.log(B.sum(B.exp(shifted), axis = -1, keepdims = True))
+        picked    = B.squeeze(B.take_along_axis(log_probs, B.expand_dims(safe, -1), axis = -1), axis = -1)
+
+        return B.divide(-B.sum(picked * real), B.shape(predictions)[0])
+
+    def derivative(self, predictions, targets, np_type):
+
+        """
+        Applies the derivative to logits and integer labels provided: (softmax - onehot) / N at the positions
+        that are not ignored, exactly 0 at the ignored ones
+
+        Args:
+            predictions (numpy.array): the logits, shape (N, C) or (N, T, C)
+            targets     (numpy.array): the integer labels, shape (N,) or (N, T), -1 for an ignored position
+
+        Returns:
+            numpy.array: the derivative, of the shape of the logits
+        """
+
+        labels = self.prepare_labels(predictions, targets)
+        real   = B.expand_dims(self.real_positions(labels, B.dtype(predictions)), -1)
+
+        exponents = B.exp(predictions - B.max(predictions, axis = -1, keepdims = True))
+        softmax   = B.divide(exponents, B.sum(exponents, axis = -1, keepdims = True))
+        one_hot   = B.astype(B.expand_dims(labels, -1) == B.arange(B.shape(predictions)[-1]), B.dtype(predictions))
+
+        return B.divide((softmax - one_hot) * real, B.shape(predictions)[0])
+
+    def accuracy(self, predictions, targets):
+
+        """
+        Calculates the accuracy over the positions that are not ignored given logits and labels
+
+        Args:
+            predictions (numpy.array): the logits, shape (N, C) or (N, T, C)
+            targets     (numpy.array): the integer labels, shape (N,) or (N, T), -1 for an ignored position
+
+        Returns:
+            the fraction of those positions whose largest logit is at the label, 0.0 when there is none
+        """
+
+        labels = self.prepare_labels(predictions, targets)
+        real   = self.real_positions(labels, B.dtype(predictions))
+        hits   = B.astype(B.argmax(predictions, axis = -1) == labels, B.dtype(predictions))
+        count  = B.sum(real)
+
+        return B.sum(hits * real) / B.maximum(count, B.ones_like(count))
+
+
 class ObjectiveFunction:
 
     _functions = {
@@ -651,7 +773,9 @@ class ObjectiveFunction:
         'cce'                         : CategoricalCrossEntropy,
         'categorical_crossentropy'    : CategoricalCrossEntropy,
         'scce'                        : SparseCategoricalCrossEntropy,
-        'sparse_categorical_crossentropy' : SparseCategoricalCrossEntropy
+        'sparse_categorical_crossentropy' : SparseCategoricalCrossEntropy,
+        'masked_scce'                 : MaskedSparseCategoricalCrossEntropy,
+        'masked_sparse_categorical_crossentropy' : MaskedSparseCategoricalCrossEntropy
     }
 
     def __init__(self, name):

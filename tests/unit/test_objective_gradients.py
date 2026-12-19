@@ -71,6 +71,12 @@ def sparse_pair(rng):
     return rng.randn(BATCH, CLASS), rng.randint(0, CLASS, size = BATCH)
 
 
+def masked_sparse_pair(rng):
+    labels = rng.randint(0, CLASS, size = BATCH)
+    labels[1] = -1 # one ignored position
+    return rng.randn(BATCH, CLASS), labels
+
+
 # class name -> data generator
 CASES = {
     'MeanSquaredError'        : normal_pair,
@@ -80,7 +86,8 @@ CASES = {
     'CategoricalCrossEntropy' : category_pair,
     'KLDivergence'            : probability_pair,
     'HuberLoss'               : huber_pair,
-    'SparseCategoricalCrossEntropy' : sparse_pair
+    'SparseCategoricalCrossEntropy' : sparse_pair,
+    'MaskedSparseCategoricalCrossEntropy' : masked_sparse_pair
 }
 
 PARAMS = [pytest.param(name, id = name) for name in sorted(KEYS)]
