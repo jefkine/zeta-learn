@@ -22,6 +22,9 @@ The README also states the supported Python versions (3.9 and above) correctly a
 
 ### Unreleased
 
+- Padding masks for the encoder-decoder models: `MultiHeadAttention.forward` and `TransformerBlock.forward` take an optional key `mask` `(N, T)`, and `CrossAttention.forward` and `DecoderBlock.forward` an optional `context_mask` `(N, S)`; masked positions get the attention weight exactly 0. `EncoderDecoder` and `Transformer` take `pad_token` (the source mask is built inside, `EncoderDecoder.decode` takes `source_mask`), `Transformer.translate` takes `end_token`, `seq2seq_pairs` takes `pad_token` (labels `-1` at padded targets), and the example takes `--min-digits` (with mixed lengths its learning rate is halved after each epoch). Without a mask or a pad token nothing changes.
+- Loss: `masked_sparse_categorical_crossentropy` (also `masked_scce`, class `MaskedSparseCategoricalCrossEntropy`) is `sparse_categorical_crossentropy` that ignores the label `-1`; `Transformer.compile` defaults to it when the model has a `pad_token`.
+
 - `Trainer.fit` and `Trainer.evaluate` take a last argument `log` (default `True`, as before). With `log = False` the call prints nothing (no START, FINISH or TIMER lines, no progress bar) and returns the same statistics; `log` must be a `bool`, and `verbose = True` with `log = False` raises `ValueError`. `LogIfBusy` honours the `log` argument of the function it wraps.
 - `examples/text/seq2seq/seq2seq_transformer.py` defaults to `--lr 0.0003` and `--batch-size 32` for steadier training, and it and the Shakespeare example call `fit` with `log = False`.
 - `import ztlearn; ztlearn.__version__` is now the version string. As a consequence `import ztlearn.__version__ as m` now binds the string, not the module; use `from ztlearn.__version__ import VERSION, __version__` instead.

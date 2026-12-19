@@ -6,6 +6,7 @@ from ..base import Layer
 from ..core import Dense
 from ztlearn import backend as B
 from .functions import attend, attend_backward
+from .multihead import padding_mask
 
 
 def check_pair_shape(layer_name, input_shape):
@@ -64,9 +65,14 @@ class CrossAttention(Layer):
 
     ``Q = query(x)  (N, h, T, d),  K = key(context)  (N, h, S, d),  V = value(context)  (N, h, S, d)``
 
-    per head: ``scores = Q K^T / sqrt(d),  A = softmax(scores) over the last axis (the S context positions, no mask),  O = A V``
+    per head: ``scores = Q K^T / sqrt(d),  A = softmax(scores) over the last axis (the S context positions; masked by ``context_mask`` when given),  O = A V``
 
     ``y = output(O_0 ... O_(h-1))``                             the heads joined on the last axis, ``(N, T, D)``
+
+    ``forward([x, context], training = False, context_mask = None)`` takes an optional ``context_mask`` of shape ``(N, S)``, any dtype: 1
+    (non-zero) marks a real context position and 0 padding. A context position with mask 0 gets the weight exactly 0 for every query. Every
+    row needs at least one real position (``ValueError`` naming ``context_mask`` otherwise, also for a wrong shape). The mask gets no gradient
+    and is not kept; with ``context_mask = None`` nothing changes.
 
     After a forward pass ``attention_weights`` holds ``A`` as a plain array of shape ``(N, h, T, S)`` (``None`` before the
     first pass and after a build).
@@ -121,14 +127,18 @@ class CrossAttention(Layer):
         batch, heads, length, size = x.shape
         return B.reshape(B.transpose(x, (0, 2, 1, 3)), (batch, length, heads * size))
 
-    def forward(self, inputs, training = False):
+    def forward(self, inputs, training = False, context_mask = None):
         x, context = check_pair_inputs(type(self).__name__, inputs)
+
+        allowed = None
+        if context_mask is not None:
+            allowed = padding_mask('context_mask', context_mask, context.shape[0], context.shape[1], B.dtype(x))
 
         self.query = self.split_heads(self.query_layer.forward(x, training))
         self.key   = self.split_heads(self.key_layer.forward(context, training))
         self.value = self.split_heads(self.value_layer.forward(context, training))
 
-        heads, self.weights = attend(self.query, self.key, self.value)
+        heads, self.weights = attend(self.query, self.key, self.value, allowed)
 
         self.attention_weights = B.copy(B.detach(self.weights))
 

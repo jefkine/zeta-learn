@@ -9,6 +9,26 @@ from .functions import attend, attend_backward, causal_mask
 from .functions import rotary_tables, rotate_pairs, rotate_pairs_back
 
 
+def padding_mask(name, mask, batch, length, dtype):
+    """
+    The key mask ``mask`` of shape ``(batch, length)`` (non-zero: a real position, 0: padding) as an untraced array of ones and zeros of
+    the given dtype and shape ``(batch, 1, 1, length)``, ready to be multiplied with the other masks of the scores. ``name`` is the
+    argument's name for the error message. ``ValueError`` when the shape is wrong or a row has no real position (the softmax would be 0/0).
+    """
+
+    mask = B.detach(B.asarray(mask))
+
+    if B.ndim(mask) != 2 or tuple(B.shape(mask)) != (batch, length):
+        raise ValueError('{} must have shape ({}, {}), got {}'.format(name, batch, length, tuple(B.shape(mask))))
+
+    allowed = B.astype(mask != 0, dtype)
+
+    if not bool(B.all(B.any(allowed != 0, axis = -1))):
+        raise ValueError('every row of {} needs at least one non-zero entry (a real position)'.format(name))
+
+    return B.reshape(allowed, (batch, 1, 1, length))
+
+
 class MultiHeadAttention(Layer):
 
     """
@@ -56,6 +76,14 @@ class MultiHeadAttention(Layer):
     ``attention_weights`` is then ``(N, h, t, L + t)``. The batch size must stay the same until ``stop_cache()``
     (``ValueError``), and ``backward`` raises ``RuntimeError`` while the mode is on. ``stop_cache()`` turns the mode off
     and drops the cached arrays; building the layer again does the same.
+
+    ``forward(inputs, training = False, mask = None)`` takes an optional key mask ``mask`` of shape ``(N, T)``, any dtype: 1 (non-zero)
+    marks a real position and 0 padding. A key position with mask 0 gets the weight exactly 0 for every query, also when ``causal = True``
+    (both masks hold) and when ``rotary = True``; the rows of ``attention_weights`` still sum to 1. Every row of ``mask`` needs at least one
+    real position (``ValueError`` otherwise, as for a mask of the wrong shape). Only the keys are masked: the query rows of padded positions
+    are computed like the others and are to be ignored by the caller, and the outputs at real positions do not depend on the inputs at padded
+    positions. The mask gets no gradient and is not kept. Padding is expected on the right. A ``mask`` given while the cache is on raises
+    ``RuntimeError`` (incremental decoding does not pad). With ``mask = None`` nothing changes.
 
     Backward, per head, for the upstream gradient ``g`` of ``O_k`` (which is the gradient that
     ``output.backward`` returns, split into heads):
@@ -176,9 +204,15 @@ class MultiHeadAttention(Layer):
 
         return self.output_layer.forward(self.join_heads(heads), training)
 
-    def forward(self, inputs, training = False):
+    def forward(self, inputs, training = False, mask = None):
         if self.cached_length is not None:
+            if mask is not None:
+                raise RuntimeError('mask cannot be given while the cache is on (start_cache() was called): incremental decoding does not pad')
+
             return self.forward_cached(inputs, training)
+
+        if mask is not None:
+            padding = padding_mask('mask', mask, inputs.shape[0], inputs.shape[1], B.dtype(inputs))
 
         self.query = self.split_heads(self.query_layer.forward(inputs, training))
         self.key   = self.split_heads(self.key_layer.forward(inputs, training))
@@ -189,8 +223,11 @@ class MultiHeadAttention(Layer):
             self.query         = rotate_pairs(self.query, self.cos, self.sin)
             self.key           = rotate_pairs(self.key, self.cos, self.sin)
 
-        mask = causal_mask(inputs.shape[1], B.dtype(self.query)) if self.causal else None
-        heads, self.weights = attend(self.query, self.key, self.value, mask)
+        allowed = causal_mask(inputs.shape[1], B.dtype(self.query)) if self.causal else None
+        if mask is not None:
+            allowed = padding if allowed is None else allowed * padding
+
+        heads, self.weights = attend(self.query, self.key, self.value, allowed)
 
         self.attention_weights = B.copy(B.detach(self.weights))
 

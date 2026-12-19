@@ -94,7 +94,7 @@ def check_token_matrix(name, tokens):
     return array
 
 
-def seq2seq_pairs(source, target, start_token):
+def seq2seq_pairs(source, target, start_token, pad_token = None):
     """
     Build the input and the labels of a sequence-to-sequence model such as ``Transformer`` from source and target tokens.
     ``source`` of shape ``(N, S)`` and ``target`` of shape ``(N, T)`` are 2-D integer arrays (lists, numpy arrays or backend
@@ -102,10 +102,22 @@ def seq2seq_pairs(source, target, start_token):
     memory with the arguments: ``inputs`` of shape ``(N, S + T)`` with ``inputs[i] = source[i] ++ [start_token] ++ target[i, :T - 1]``,
     and ``labels`` equal to ``target``. The decoder input is the target shifted right by one token (teacher forcing), so the
     output of the model at position ``t`` is trained to be ``target[:, t]``.
+
+    ``pad_token``: ``None`` (the default) or an integer of at least 0 that pads the sequences on the right. Then ``labels`` is ``target``
+    with ``-1`` at every position where the target is the pad token, the label that ``masked_sparse_categorical_crossentropy`` ignores;
+    ``inputs`` is as without it (the pad tokens stay in the decoder input). Padding is on the right only: a target row with a real token
+    after a pad token raises ``ValueError``, and so does ``start_token`` equal to ``pad_token``.
     """
 
     if isinstance(start_token, bool) or not isinstance(start_token, numbers.Integral) or start_token < 0:
         raise ValueError('start_token must be an integer of at least 0, got {!r}'.format(start_token))
+
+    if pad_token is not None:
+        if isinstance(pad_token, bool) or not isinstance(pad_token, numbers.Integral) or pad_token < 0:
+            raise ValueError('pad_token must be None or an integer of at least 0, got {!r}'.format(pad_token))
+
+        if int(pad_token) == int(start_token):
+            raise ValueError('start_token must differ from pad_token, got {} for both'.format(int(start_token)))
 
     source_rows = check_token_matrix('source', source)
     target_rows = check_token_matrix('target', target)
@@ -121,6 +133,16 @@ def seq2seq_pairs(source, target, start_token):
     labels = B.asarray(target_rows, dtype = 'int64')
     start  = B.full((rows, 1), int(start_token), dtype = 'int64')
     inputs = B.concatenate([B.asarray(source_rows, dtype = 'int64'), start, labels[:, :-1]], axis = 1)
+
+    if pad_token is not None:
+        is_pad = labels == int(pad_token)
+
+        # a real token after a pad token: the running count of pad tokens up to a position is non-zero while the position is not a pad token
+        seen = B.cumsum(B.astype(is_pad, 'int64'), axis = 1)
+        if bool(B.any((seen > 0) & (labels != int(pad_token)))):
+            raise ValueError('target must be padded on the right: a row has a real token after a pad token ({})'.format(int(pad_token)))
+
+        labels = B.where(is_pad, B.full(B.shape(labels), -1, dtype = 'int64'), labels)
 
     return B.to_numpy(inputs), B.to_numpy(B.copy(labels))
 

@@ -34,6 +34,13 @@ class Transformer(Sequential):
     takes the integer labels ``(N, T)``. The loss reported by ``fit`` is summed over the ``T`` target positions: divide it
     by ``T`` for the loss per token.
 
+    ``pad_token`` (``None`` by default) is the id that pads the sources and the targets on the right, one id for both vocabularies, so that
+    sequences of different lengths can share a batch. With it the source mask ``source != pad_token`` is built inside the model (padded
+    source positions are not attended to by the encoder or by the decoder's cross-attention), ``compile`` defaults to
+    ``masked_sparse_categorical_crossentropy`` (the labels of padded target positions are ``-1``, as ``seq2seq_pairs(..., pad_token)`` makes
+    them), and every source row needs one real token. The decoder's own attention gets no padding mask: the targets must be padded on the right.
+    Without it nothing changes and no mask is used. A pad token adds no parameter.
+
     ``translate`` encodes a source once and writes the target one token at a time, greedily or by sampling.
 
     The values of ``source_vocab``, ``target_vocab``, ``source_length``, ``target_length``, ``embedding_dim``,
@@ -60,7 +67,8 @@ class Transformer(Sequential):
                        positional    = 'learned',
                        init_method   = 'glorot_uniform',
                        model_name    = 'ztlearn_transformer',
-                       layer_prefix  = ''):
+                       layer_prefix  = '',
+                       pad_token     = None):
 
         target_length = check_integer('target_length', target_length)
         source_length = check_integer('source_length', source_length)
@@ -72,7 +80,8 @@ class Transformer(Sequential):
                               dropout       = dropout,
                               normalization = normalization,
                               positional    = positional,
-                              input_shape   = (source_length + target_length,))
+                              input_shape   = (source_length + target_length,),
+                              pad_token     = pad_token)
 
         super(Transformer, self).__init__(init_method = init_method, model_name = model_name, layer_prefix = layer_prefix)
 
@@ -83,12 +92,18 @@ class Transformer(Sequential):
         self.embedding_dim = core.embedding_dim
         self.num_layers    = core.num_layers
         self.num_heads     = core.num_heads
+        self.pad_token     = core.pad_token
 
         self.add(core)
         self.add(LayerNormalization() if normalization == 'layer' else RMSNorm())
         self.add(Dense(core.target_vocab))
 
-    def compile(self, loss = 'sparse_categorical_crossentropy', optimizer = {}):
+    def compile(self, loss = None, optimizer = {}):
+        """ compile with ``loss``; the default (``None``) is ``masked_sparse_categorical_crossentropy`` for a model with a ``pad_token`` and ``sparse_categorical_crossentropy`` otherwise """
+
+        if loss is None:
+            loss = 'sparse_categorical_crossentropy' if self.pad_token is None else 'masked_sparse_categorical_crossentropy'
+
         super(Transformer, self).compile(loss, optimizer)
 
     def check_source(self, source):
@@ -118,9 +133,12 @@ class Transformer(Sequential):
 
         rows = B.asarray(array, dtype = 'int64')
 
+        if self.pad_token is not None and not bool(B.all(B.any(rows != self.pad_token, axis = -1))):
+            raise ValueError('every row of source needs at least one token that is not the pad token ({})'.format(self.pad_token))
+
         return (B.expand_dims(rows, 0) if rank == 1 else rows), rank == 1
 
-    def translate(self, source, start_token, max_new_tokens = None, temperature = 0.0, top_k = None):
+    def translate(self, source, start_token, max_new_tokens = None, temperature = 0.0, top_k = None, end_token = None):
         """
         Write the target for ``source``, one token per step, and return the new tokens as a numpy int64 array without the
         start token: ``(max_new_tokens,)`` for a 1-D ``source`` of shape ``(S,)``, ``(N, max_new_tokens)`` for a 2-D one of
@@ -140,6 +158,11 @@ class Transformer(Sequential):
         ``top_k``: ``None`` samples from all tokens. An integer ``k`` keeps only the tokens whose logit is at least the
         k-th largest of its row; the others get probability 0. It has no effect when ``temperature = 0``. The choice of a
         token is that of ``GPT.generate``.
+
+        ``end_token``: ``None`` (the default) or an integer in ``[0, target_vocab)`` that differs from ``pad_token``; it needs a model built
+        with ``pad_token``. A row that has written the end token (the end token itself is kept) gets ``pad_token`` at every later position, and
+        no further pass is run once every row has ended; the result keeps the shape ``(N, max_new_tokens)``. A model with a ``pad_token``
+        refuses a ``start_token`` equal to it and a source row made only of pad tokens.
 
         All arguments are checked before the model is run or a number is drawn. The model's parameters and gradients are not
         changed, and the model need not be compiled.
@@ -163,6 +186,20 @@ class Transformer(Sequential):
         if top_k is not None:
             top_k = check_integer('top_k', top_k)
 
+        if self.pad_token is not None and start_token == self.pad_token:
+            raise ValueError('start_token must differ from pad_token, got {} for both'.format(start_token))
+
+        if end_token is not None:
+            if self.pad_token is None:
+                raise ValueError('end_token needs a model built with a pad_token, got end_token = {!r}'.format(end_token))
+
+            end_token = check_integer('end_token', end_token, minimum = 0)
+            if end_token >= self.target_vocab:
+                raise ValueError('end_token must be in [0, {}), got {}'.format(self.target_vocab, end_token))
+
+            if end_token == self.pad_token:
+                raise ValueError('end_token must differ from pad_token, got {} for both'.format(end_token))
+
         rows, single = self.check_source(source)
 
         first  = self.layers[0]
@@ -172,6 +209,8 @@ class Transformer(Sequential):
         if max_new_tokens > 0:
             memory = first.encode(rows, False)
 
+        finished = B.zeros((B.shape(rows)[0],), dtype = 'bool')
+
         for _ in range(max_new_tokens):
             hidden = first.decode(tokens, memory, False)
             for layer in rest:
@@ -179,7 +218,19 @@ class Transformer(Sequential):
 
             logits = hidden[:, -1, :]
             chosen = greedy_token(logits) if temperature == 0 else sample_token(logits, temperature, top_k, self.target_vocab)
+
+            if end_token is not None:
+                chosen   = B.where(finished, B.full(B.shape(chosen), self.pad_token, dtype = 'int64'), chosen)
+                finished = finished | (chosen == end_token)
+
             tokens = B.concatenate([tokens, B.expand_dims(chosen, 1)], axis = 1)
+
+            if end_token is not None and bool(B.all(finished)):
+                break
+
+        missing = max_new_tokens + 1 - B.shape(tokens)[1]
+        if missing > 0: # every row ended early: the rest is padding
+            tokens = B.concatenate([tokens, B.full((B.shape(tokens)[0], missing), self.pad_token, dtype = 'int64')], axis = 1)
 
         result = B.to_numpy(tokens[:, 1:]) # int64 on both backends
 

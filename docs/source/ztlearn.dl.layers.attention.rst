@@ -20,6 +20,13 @@ Jianlin Su et al., 2021, arXiv 2104.09864): feature pair ``(2i, 2i + 1)`` at pos
 ``t * 10000^(-2i / d)``. The value is not rotated and no parameter is added. The score between two positions then depends
 on their distance only. The head size must be even.
 
+``MultiHeadAttention.forward(inputs, training = False, mask = None)`` takes an optional key mask ``mask`` of shape ``(batch, T)``
+(non-zero: a real position, 0: padding). A key position with mask 0 gets the weight exactly 0 for every query, together with the
+causal mask when ``causal = True``; the rows of ``attention_weights`` still sum to 1, and the output at a real position does not
+depend on the input at a padded one. Every row needs one real position (``ValueError`` otherwise), only the keys are masked (the
+query rows of padded positions are computed and ignored by the caller), and a ``mask`` given while the cache is on raises
+``RuntimeError``. With ``mask = None`` nothing changes.
+
 ``MultiHeadAttention`` also has an incremental mode for generating text (inference only). ``start_cache()`` turns it on
 with no position seen; ``cached_length`` is then the number of positions seen (``None`` when the mode is off) and
 ``stop_cache()`` turns it off. While it is on, each ``forward`` takes only the new positions: it appends their keys and
@@ -41,7 +48,9 @@ The sublayers are four ``Dense(D)``: ``query``, ``key``, ``value`` and ``output`
 ``build`` takes the pair of shapes ``[(T, D), (S, C)]``. ``attention_weights`` has shape ``(batch, num_heads, T, S)``. Its
 hand-written ``backward`` returns the two gradients as the list ``[grad_x, grad_context]``. A two-input layer is used from the
 ``forward`` of a composite layer, or directly: ``Sequential``, ``Stack`` and ``Residual`` chain one array and do not take such a
-layer (adding it fails at build with a ``ValueError``). It has no incremental cache mode.
+layer (adding it fails at build with a ``ValueError``). It has no incremental cache mode. ``forward([x, context], training = False,
+context_mask = None)`` takes an optional ``context_mask`` of shape ``(batch, S)`` (non-zero: real): the context positions with
+mask 0 get the weight exactly 0, and every row needs one real position.
 
 Submodules
 ----------

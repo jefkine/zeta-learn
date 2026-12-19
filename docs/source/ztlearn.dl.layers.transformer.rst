@@ -53,6 +53,11 @@ loss are left out.
 
     block = TransformerBlock(4, causal = True, feed_forward = MixtureOfExperts(8, top_k = 2))
 
+``TransformerBlock.forward(inputs, training = False, mask = None)`` takes an optional key ``mask`` of shape ``(batch, T)``
+(non-zero: real, 0: padding), passed to the ``attention`` sublayer (see ``MultiHeadAttention``). ``DecoderBlock.forward([x, context],
+training = False, context_mask = None)`` takes an optional ``context_mask`` of shape ``(batch, S)``, passed to its
+``cross_attention`` sublayer; its own attention gets no padding mask (targets are padded on the right and the causal mask is enough).
+
 ``TransformerBlock`` also takes ``rotary = False``. With ``rotary = True`` the block's ``MultiHeadAttention`` sublayer is
 built with ``rotary = True`` and rotates the query and key of each head by position (RoFormer, Su et al., 2021), so
 scores depend on the distance between positions. It adds no parameter.
@@ -85,6 +90,12 @@ returns the decoder output for the target tokens so far, and ``forward`` is ``de
 The hand-written ``backward`` runs the decoder blocks in reverse, adds their gradients for the memory and sends the sum back
 through ``encoder_norm`` and the encoder. The layer is used by ``Transformer`` (see ``ztlearn.dl.models``), which adds the
 final normalisation and the output ``Dense`` layer; it has no key and value cache.
+
+``EncoderDecoder(..., input_shape = None, pad_token = None)``: with a ``pad_token`` (a whole number inside both vocabularies, one id
+for the source and the target) ``encode`` builds the source mask ``source != pad_token``, remembers it, and gives it as ``mask`` to every
+encoder block; ``decode(target, memory, training = False, source_mask = None)`` gives the given mask, or the remembered one, as
+``context_mask`` to every decoder block. Sources are padded on the right and every row needs one real token. A pad token adds no
+parameter and, without it, nothing changes.
 
 Submodules
 ----------

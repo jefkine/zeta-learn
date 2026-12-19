@@ -338,8 +338,12 @@ def git(*a):
     return subprocess.run(['git', '-C', ROOT] + list(a), capture_output = True, text = True).stdout
 
 
+DONE   = '6b19be5' # the commit of FEAT-017
+
+
 def test_only_expected_library_and_example_files_differ_from_base():
-    names = set(git('diff', '--name-only', BASE, '--', 'ztlearn', 'examples').split())
+    # compared with the commit of FEAT-017, not with the working tree: later tasks change other files on purpose (bounded with the human's approval, 2026-12-19)
+    names = set(git('diff', '--name-only', BASE, DONE, '--', 'ztlearn', 'examples').split())
     untracked = set(git('ls-files', '--others', '--exclude-standard', '--', 'ztlearn', 'examples').split())
     assert names == {'ztlearn/__init__.py', 'ztlearn/dl/models/trainer.py', 'ztlearn/utils/time_deco_utils.py',
                      'examples/text/seq2seq/seq2seq_transformer.py', 'examples/text/shakespeare/shakespeare_gpt.py'}, names
@@ -374,11 +378,11 @@ def test_changed_locked_tests_diff_is_exactly_the_described_lines():
 
 def test_relaxed_pins_still_fail_for_other_files(tmp_path):
     # REL-001 relaxed test, on a temporary copy of the tree: a change to an unlisted file must still be detected
-    src = os.path.join(ROOT, 'tests/acceptance/REL-001/test_unchanged.py')
-    text = open(src).read()
+    # the two lists as they were at the commit of FEAT-017: later tasks extend them on purpose (bounded with the human's approval, 2026-12-19)
+    text = git('show', DONE + ':tests/acceptance/REL-001/test_unchanged.py')
     m = re.search(r"LATER_CHANGES = \[(.*?)\]", text)
     listed = re.findall(r"'([^']+)'", m.group(1))
     assert sorted(listed) == ['ztlearn/__init__.py', 'ztlearn/dl/models/trainer.py', 'ztlearn/utils/time_deco_utils.py']
     # FEAT-015: only trainer.py listed
-    t15 = open(os.path.join(ROOT, 'tests/acceptance/FEAT-015/test_unchanged.py')).read()
+    t15 = git('show', DONE + ':tests/acceptance/FEAT-015/test_unchanged.py')
     assert re.findall(r"LATER_CHANGES = \[(.*?)\]", t15)[0].strip() == "'ztlearn/dl/models/trainer.py'"
