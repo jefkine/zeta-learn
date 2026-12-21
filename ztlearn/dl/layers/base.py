@@ -31,6 +31,9 @@ class Layer(ABC):
     _owner       = None  # the layer that registered this layer as a sublayer
     _sublayer_initializer = None # initializer name handed down to the sublayers (set by Sequential.add)
 
+    # True on a layer whose forward takes the pair [x, context] and whose backward returns [grad_x, grad_context]
+    takes_context = False
+
     @property
     def name(self):
         return self._name if self._name is not None else self.__class__.__name__.lower()

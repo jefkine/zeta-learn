@@ -87,6 +87,45 @@ takes an end token (not the pad token; the model needs a ``pad_token``): a row t
 further pass is run once every row has ended. The example takes ``--min-digits`` for sources of mixed lengths with ``--task sort`` or
 ``reverse`` (the learning rate is then halved after each epoch).
 
+Layer by layer: context, Seq2Seq, generate and translate
+--------------------------------------------------------
+
+The models above build a transformer from sizes. A transformer can also be written one box of figure 1 of Vaswani et al., 2017 (arXiv 1706.03762)
+per ``add`` line. A decoder-only model (GPT) is a plain ``Sequential`` of ``Embedding``, ``PositionalEncoding``, ``AddNorm`` boxes and
+``Dense``. An encoder-decoder is two ``Sequential`` models: the decoder is built with ``context = encoder``, so its ``takes_context`` layers
+(``AddNorm(CrossAttention(h))``, ``DecoderBlock``) are built for the pair of shapes (its own previous output, the encoder output), its ``forward`` takes
+the pair ``[x, context]`` and its ``backward`` returns ``[grad_x, grad_context]``, the sum of the context gradients of those layers::
+
+    encoder = Sequential(layer_prefix = 'encoder_')
+    encoder.add(Embedding(source_vocab, 64, input_length = S))
+    encoder.add(PositionalEncoding())
+    encoder.add(AddNorm(MultiHeadAttention(4)))
+    encoder.add(AddNorm(FeedForward(256)))
+
+    decoder = Sequential(layer_prefix = 'decoder_', context = encoder)
+    decoder.add(Embedding(target_vocab, 64, input_length = T))
+    decoder.add(PositionalEncoding())
+    decoder.add(AddNorm(MultiHeadAttention(4, causal = True)))
+    decoder.add(AddNorm(CrossAttention(4)))
+    decoder.add(AddNorm(FeedForward(256)))
+    decoder.add(Dense(target_vocab))
+
+    model = Seq2Seq(encoder, decoder)
+    model.compile(optimizer = 'adam')
+    model.fit(inputs, labels, batch_size = 32, epochs = 10)    # inputs, labels = seq2seq_pairs(source, target, start_token)
+    tokens = translate(model, source, start_token)
+
+``Seq2Seq(encoder, decoder)`` takes the same ``(N, S + t)`` token array as ``Transformer`` and has ``encode(source)``, ``decode(target, memory)``, ``forward``,
+``compile`` (default loss ``sparse_categorical_crossentropy``), ``fit``, ``evaluate``, ``predict``, ``summary``, ``save_weights``, ``load_weights`` and the
+``trainable`` setter over both models, with one optimizer; ``layers``, ``all_layers()`` and ``parameters()`` list the encoder first. The two models need
+different ``layer_prefix`` values. Layers are added to the encoder or the decoder, never to the ``Seq2Seq`` (``add`` raises ``TypeError``).
+
+``generate(model, tokens, max_new_tokens, temperature = 1.0, top_k = None, use_cache = False)`` extends a prompt with any decoder-only ``Sequential`` that maps tokens
+``(N, L)`` to logits ``(N, L, V)`` (a ``GPT`` is one) and ``translate(model, source, start_token, max_new_tokens = None, temperature = 0.0, top_k = None)`` writes a
+target with a ``Seq2Seq`` model. They are the functions form of ``GPT.generate`` and ``Transformer.translate``: the arguments, checks and token choice are the same
+(``ztlearn.dl.models.choice`` and ``decisions``), and a model with the same layers and weights gives the same tokens. Padding is not available for layer-built models.
+The examples ``examples/text/seq2seq/seq2seq_layers.py`` and ``examples/text/shakespeare/shakespeare_layers.py`` use them.
+
 ztlearn.dl.models.decisions module
 ----------------------------------
 
@@ -123,6 +162,22 @@ ztlearn.dl.models.transformer module
 ------------------------------------
 
 .. automodule:: ztlearn.dl.models.transformer
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
+ztlearn.dl.models.seq2seq module
+--------------------------------
+
+.. automodule:: ztlearn.dl.models.seq2seq
+    :members:
+    :undoc-members:
+    :show-inheritance:
+
+ztlearn.dl.models.generation module
+-----------------------------------
+
+.. automodule:: ztlearn.dl.models.generation
     :members:
     :undoc-members:
     :show-inheritance:

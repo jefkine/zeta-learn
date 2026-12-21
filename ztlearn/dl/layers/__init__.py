@@ -65,6 +65,7 @@ from .transformer import MixtureOfExperts
 from .transformer import PositionalEmbedding
 from .transformer import PositionalEncoding
 from .transformer import EncoderDecoder
+from .transformer import AddNorm
 
 # container layer(s)
 from .containers import Stack

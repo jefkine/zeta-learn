@@ -13,7 +13,33 @@ from ztlearn.dl.layers import Activation
 
 class Sequential(Trainer):
 
-    def __init__(self, init_method = 'he_normal', model_name = 'ztlearn_model', layer_prefix = ''):
+    """
+    **Sequential**
+
+    A model built layer by layer with ``add``: the output of each layer is the input of the next, and one optimizer trains
+    all the parameters.
+
+    ``context`` (``None`` by default) turns the model into a two-input model, as in the decoder column of the transformer
+    figure (Vaswani et al., 2017, https://arxiv.org/abs/1706.03762). It is another ``Sequential`` without a context (the encoder), whose
+    output the layers with ``takes_context = True`` (``CrossAttention``, ``DecoderBlock``, ``AddNorm`` around them) read. With a context:
+
+    * ``add`` builds a ``takes_context`` layer for the pair of shapes ``[previous output shape, context output shape]``, the
+      shape of the last layer of the context model at that moment (``ValueError`` when the context model has no layer, or when
+      the layer would be the first of the model); the other layers are built as without a context;
+    * ``forward([x, context], training = False)`` takes the pair: each ``takes_context`` layer gets ``[h, context]``, the other layers ``h``;
+    * ``backward(grad)`` returns ``[grad_x, grad_context]``, with ``grad_context`` the sum of the context gradients of the
+      ``takes_context`` layers (``None`` when there is none);
+    * ``parameters()``, ``trainable``, ``all_layers()``, ``save_weights`` and ``load_weights`` cover the layers of this model only.
+
+    A context model is not trained on its own with ``fit``: ``Seq2Seq`` joins it to its context model. Without a context (the default) nothing changes, and a
+    ``takes_context`` layer is refused by its own ``build``. The model keeps ``context`` and no array of a pass.
+    """
+
+    def __init__(self, init_method = 'he_normal', model_name = 'ztlearn_model', layer_prefix = '', context = None):
+        if context is not None and not isinstance(context, Sequential):
+            raise ValueError('context must be None or a Sequential, got {!r}'.format(context))
+
+        self.context      = context
         self.layers       = []
         self.layer_num    = 0
         self.model_name   = model_name
@@ -110,11 +136,26 @@ class Sequential(Trainer):
         layer._sublayer_initializer = self.init_method # reaches the sublayers of a composite layer
 
         # the first layer builds from its own input_shape, the others from the previous output
-        layer.build(self.layers[-1].output_shape if self.layers else None)
+        previous = self.layers[-1].output_shape if self.layers else None
+        if self.context is not None and layer.takes_context:
+            previous = self.context_shapes(layer, previous)
+
+        layer.build(previous)
         self.layers.append(layer)
 
         if hasattr(layer, 'layer_activation') and layer.layer_activation is not None:
             self.add(Activation(layer.layer_activation))
+
+    def context_shapes(self, layer, previous):
+        """ the pair [previous output shape, output shape of the context model] a takes_context layer is built for """
+
+        if previous is None:
+            raise ValueError('{}: a layer that takes a context cannot be the first layer of a model, it needs a previous layer'.format(type(layer).__name__))
+
+        if not self.context.layers:
+            raise ValueError('{}: the context model has no layer yet, add the layers of the context model first'.format(type(layer).__name__))
+
+        return [previous, self.context.layers[-1].output_shape]
 
     def compile(self, loss = 'categorical_crossentropy', optimizer = {}):
         names      = [parameter.name for parameter in self.parameters()]
@@ -134,18 +175,47 @@ class Sequential(Trainer):
         resolved.owner = self
 
     def forward(self, inputs, training = False):
+        if self.context is not None:
+            return self.forward_with_context(inputs, training)
+
         layer_output = inputs
         for layer in self.layers:
             layer_output = layer.forward(layer_output, training)
+        return layer_output
+
+    def forward_with_context(self, inputs, training):
+        """ forward of a model with a context: inputs is the pair [x, context]; a takes_context layer gets [h, context] """
+
+        if not isinstance(inputs, (list, tuple)) or len(inputs) != 2:
+            raise ValueError('inputs must be the pair [x, context] for a model with a context, got {}'.format(type(inputs).__name__))
+
+        layer_output, context = inputs
+        for layer in self.layers:
+            layer_output = layer.forward([layer_output, context], training) if layer.takes_context else layer.forward(layer_output, training)
         return layer_output
 
     def foward_pass(self, inputs, train_mode = False):
         return self.forward(inputs, train_mode)
 
     def backward(self, grad):
+        if self.context is not None:
+            return self.backward_with_context(grad)
+
         for layer in reversed(self.layers):
             grad = layer.backward(grad)
         return grad
+
+    def backward_with_context(self, grad):
+        """ backward of a model with a context: [grad_x, grad_context], the context gradients of the takes_context layers summed (None without one) """
+
+        grad_context = None
+        for layer in reversed(self.layers):
+            if layer.takes_context:
+                grad, grad_layer = layer.backward(grad)
+                grad_context     = grad_layer if grad_context is None else grad_context + grad_layer
+            else:
+                grad = layer.backward(grad)
+        return [grad, grad_context]
 
 
     # ------------------------------------------------------------------ save and load

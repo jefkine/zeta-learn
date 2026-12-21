@@ -88,6 +88,8 @@ class CrossAttention(Layer):
             * [PDF] https://arxiv.org/pdf/1706.03762.pdf
     """
 
+    takes_context = True # forward takes the pair [x, context], backward returns [grad_x, grad_context]
+
     def __init__(self, num_heads):
         if isinstance(num_heads, bool) or not isinstance(num_heads, numbers.Integral) or num_heads < 1:
             raise ValueError('num_heads must be an integer of at least 1, got {!r}'.format(num_heads))

@@ -97,8 +97,31 @@ encoder block; ``decode(target, memory, training = False, source_mask = None)`` 
 ``context_mask`` to every decoder block. Sources are padded on the right and every row needs one real token. A pad token adds no
 parameter and, without it, nothing changes.
 
+``AddNorm(layer, dropout = 0.0, normalization = 'layer')`` is the "Add & Norm" box of figure 1 of Vaswani et al., 2017
+(arXiv 1706.03762): a residual connection around another layer followed by a normalisation (post-norm),
+``y = norm(x + drop(sublayer(x)))``. It is what lets a transformer be written one box per ``model.add`` line::
+
+    model.add(AddNorm(MultiHeadAttention(4)))   # Multi-Head Attention, Add & Norm
+    model.add(AddNorm(FeedForward(256)))        # Feed Forward, Add & Norm
+
+Its sublayers are ``sublayer`` (the given layer, which must keep the shape of its input), ``norm`` (``LayerNormalization``, or
+``RMSNorm`` for ``normalization = 'rms'``) and ``dropout`` when ``dropout > 0``; the box holds no parameter of its own, so the
+parameters are named like ``addnorm_1/sublayer/query/weights``. Around ``CrossAttention`` it is a two-input layer: the class attribute
+``takes_context`` (``False`` on ``Layer``, ``True`` on ``CrossAttention`` and ``DecoderBlock``, and on an ``AddNorm`` that of its layer)
+says that ``forward`` takes the pair ``[x, context]`` and ``backward`` returns ``[grad_x, grad_context]``. Such layers are accepted by a
+``Sequential`` built with ``context = <another Sequential>`` (see ``ztlearn.dl.models``). ``AddNorm`` has a hand-written ``backward`` and no
+cache interface (the cache of a wrapped attention layer is reached through ``Sequential.all_layers()``).
+
 Submodules
 ----------
+
+ztlearn.dl.layers.transformer.addnorm module
+--------------------------------------------
+
+.. automodule:: ztlearn.dl.layers.transformer.addnorm
+    :members:
+    :undoc-members:
+    :show-inheritance:
 
 ztlearn.dl.layers.transformer.encoder\_decoder module
 -----------------------------------------------------

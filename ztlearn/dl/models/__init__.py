@@ -15,3 +15,12 @@ from .gpt import GPT
 from . import choice
 from . import transformer
 from .transformer import Transformer
+
+# seq2seq (two sequential models joined)
+from . import seq2seq
+from .seq2seq import Seq2Seq
+
+# generation functions
+from . import generation
+from .generation import generate
+from .generation import translate

@@ -26,3 +26,7 @@ from .decoder import DecoderBlock
 # encoder-decoder layer(s)
 from . import encoder_decoder
 from .encoder_decoder import EncoderDecoder
+
+# add and norm layer(s)
+from . import addnorm
+from .addnorm import AddNorm
