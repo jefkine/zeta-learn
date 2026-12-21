@@ -25,36 +25,22 @@ as in the statistics returned by ``fit``.
 ``labels`` has ``-1`` wherever the target is the pad token, the label that ``masked_sparse_categorical_crossentropy`` ignores; a target row
 with a real token after a pad token, and ``start_token`` equal to ``pad_token``, raise ``ValueError``.
 
-The example ``examples/text/seq2seq/seq2seq_transformer.py`` trains a ``Transformer`` on a generated task (``--task sort``,
-``reverse`` or ``add``; ``add`` needs many more epochs) and prints, per epoch, the loss per token and the exact match of
-``translate`` on held-out sequences. Run it from its own directory (``--help`` lists the options)::
+The example ``examples/text/seq2seq/seq2seq_transformer.py`` trains a ``Transformer`` to sort six digits and prints, per epoch,
+the loss per token and the exact match of ``translate`` on held-out sequences. It takes no command-line option: the model is
+written out in the file, and a different set-up is made by editing the file. The file holds commented alternative lines for the
+reversed task, sinusoidal positions and padding (``pad_token``, ``end_token``). Run it from its own directory::
 
     cd examples/text/seq2seq
-    ../../../.venv/bin/python seq2seq_transformer.py --task reverse
+    ../../../.venv/bin/python seq2seq_transformer.py
 
 The example ``examples/text/shakespeare/shakespeare_gpt.py`` trains a character-level ``GPT`` on the Shakespeare text of
 ``ztlearn/datasets/text/``, prints the loss per token and the validation perplexity after each epoch, and prints generated
-text. Run it from its own directory, with options such as ``--epochs`` or ``--length`` (``--help`` lists them)::
+text. Like the other examples it is edited to change a set-up; it holds commented alternative lines for a mixture of experts
+(``num_experts`` and ``expert_top_k``), weight tying (``tie_weights``) and rotary positions (``positional``). Run it from its
+own directory::
 
     cd examples/text/shakespeare
-    ../../../.venv/bin/python shakespeare_gpt.py --epochs 5 --generate 300
-
-The options ``--experts`` and ``--expert-top-k`` build the blocks with a mixture of experts (``GPT`` arguments
-``num_experts`` and ``expert_top_k``): ``--experts 4`` gives each block four experts, and ``--expert-top-k 2`` keeps the two
-best-scored experts per position. The default ``0`` of both means plain blocks and all experts. ``--expert-top-k`` needs
-``--experts`` above 0 and is at most ``--experts``::
-
-    ../../../.venv/bin/python shakespeare_gpt.py --experts 4 --expert-top-k 2
-
-The flag ``--tie-weights`` (no value) sets the ``GPT`` argument ``tie_weights``: the output layer is a ``TiedDense`` that
-reuses the embedding matrix, so the model has fewer parameters::
-
-    ../../../.venv/bin/python shakespeare_gpt.py --tie-weights
-
-The option ``--positional {learned,sinusoidal,rotary}`` (default ``learned``) sets the ``GPT`` argument ``positional``;
-``rotary`` rotates the query and key inside each attention layer instead of adding position vectors::
-
-    ../../../.venv/bin/python shakespeare_gpt.py --positional rotary
+    ../../../.venv/bin/python shakespeare_gpt.py
 
 ztlearn.utils.conv\_utils module
 --------------------------------

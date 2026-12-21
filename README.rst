@@ -107,7 +107,7 @@ writes the target for a source. Both output logits and compile with ``sparse_cat
   print(model.translate(source[:2], START))
 
 The examples ``examples/text/shakespeare/shakespeare_gpt.py`` and ``examples/text/seq2seq/seq2seq_transformer.py``
-train larger versions of these two models; see ``CHANGELOG.md`` for everything added in 2.1.
+train larger versions of these two models, and ``seq2seq_layers.py`` and ``shakespeare_layers.py`` in the same directories build them layer by layer. The examples take no command-line options: each file holds a fixed model, so edit the file to change a set-up, and uncomment one of its commented alternative lines. See ``CHANGELOG.md`` for everything added in 2.1.
 
 Benchmarks
 ----------

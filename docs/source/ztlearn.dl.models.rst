@@ -74,8 +74,8 @@ then writes one token per step: each step runs ``decode`` on the start token and
 the last position. ``temperature = 0`` is greedy; otherwise it samples as ``GPT.generate`` does (one draw per step from the backend
 generator, ``top_k`` keeps the ``k`` largest logits). It returns a numpy int64 array of the new tokens, without the start token.
 There is no key and value cache. The choice of the next token (greedy, or sampled with ``top_k``) is one implementation in ``ztlearn.dl.models.choice``, used by both ``GPT`` and ``Transformer``. The example ``examples/text/seq2seq/seq2seq_transformer.py`` trains a
-``Transformer`` on generated tasks (``--task sort``, ``reverse`` or ``add``) and prints the loss per token and the exact
-match of ``translate`` on held-out data.
+``Transformer`` to sort digits and prints the loss per token and the exact match of ``translate`` on held-out data; it is edited
+to change the task or the model (its commented alternative lines show the reversed task and positions).
 
 Padding. ``Transformer(..., layer_prefix = '', pad_token = None)`` takes sources and targets of different lengths in one batch when
 they are padded on the right with ``pad_token`` (one id, inside both vocabularies). The source mask ``source != pad_token`` is built
@@ -84,8 +84,7 @@ attention needs no padding mask (the causal mask already hides later positions).
 gives the labels ``-1`` at the padded target positions, and ``compile`` then defaults to ``masked_sparse_categorical_crossentropy``
 (``masked_scce``), which ignores the label ``-1``; ``compile(loss = None, ...)`` is the default. ``translate(..., end_token = None)``
 takes an end token (not the pad token; the model needs a ``pad_token``): a row that has written it gets ``pad_token`` from then on, and no
-further pass is run once every row has ended. The example takes ``--min-digits`` for sources of mixed lengths with ``--task sort`` or
-``reverse`` (the learning rate is then halved after each epoch).
+further pass is run once every row has ended. The example ``seq2seq_transformer.py`` shows these arguments as commented alternative lines, to be uncommented by editing the file.
 
 Layer by layer: context, Seq2Seq, generate and translate
 --------------------------------------------------------
@@ -124,7 +123,7 @@ different ``layer_prefix`` values. Layers are added to the encoder or the decode
 ``(N, L)`` to logits ``(N, L, V)`` (a ``GPT`` is one) and ``translate(model, source, start_token, max_new_tokens = None, temperature = 0.0, top_k = None)`` writes a
 target with a ``Seq2Seq`` model. They are the functions form of ``GPT.generate`` and ``Transformer.translate``: the arguments, checks and token choice are the same
 (``ztlearn.dl.models.choice`` and ``decisions``), and a model with the same layers and weights gives the same tokens. Padding is not available for layer-built models.
-The examples ``examples/text/seq2seq/seq2seq_layers.py`` and ``examples/text/shakespeare/shakespeare_layers.py`` use them.
+The examples ``examples/text/seq2seq/seq2seq_layers.py`` and ``examples/text/shakespeare/shakespeare_layers.py`` use them; each is a fixed model written out line by line, edited to change it, with commented alternative lines (``dropout``, ``TransformerBlock``, ``DecoderBlock``, ``Residual``).
 
 ztlearn.dl.models.decisions module
 ----------------------------------

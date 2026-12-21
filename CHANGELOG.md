@@ -18,6 +18,7 @@ Transformer models built layer by layer with `Sequential.add`, one line for each
 - `takes_context`: a class attribute of `Layer` (`False`), `True` on `CrossAttention` and `DecoderBlock`, and on an `AddNorm` that of the layer it wraps. It tells `Sequential` that a layer takes the pair `[x, context]`.
 - The `context` argument of `Sequential` (`Sequential(..., context = encoder)`): a model that reads the output of another `Sequential`. `add` builds the `takes_context` layers for the pair of shapes, `forward` takes the pair `[x, context]` and `backward` returns `[grad_x, grad_context]`.
 - `Seq2Seq(encoder, decoder)`: joins two such models into one model with `encode`, `decode`, `fit`, `predict`, `save_weights` and one optimizer; it takes the same `(N, S + t)` input as `Transformer`.
+- The four text examples (the two Shakespeare examples and the two seq2seq examples) no longer read the command line: each is a fixed, written-out model like the other examples, with the former options kept as commented alternative lines, so a different set-up is made by editing the file. The examples print the loss per token after `fit` and plot the loss.
 - The functions `generate` and `translate` in `ztlearn.dl.models`: text generation for a decoder-only `Sequential` and for a `Seq2Seq` model, with the token choice of `GPT.generate` and `Transformer.translate`.
 - Examples: seq2seq_layers.py builds the encoder-decoder of the figure line by line and sorts digits, and shakespeare_layers.py builds a character GPT with `Sequential.add` and writes text with `generate`.
 
