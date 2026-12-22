@@ -15,17 +15,62 @@ Dependencies
 ------------
  - numpy >= 1.15.0
  - matplotlib >= 2.0.0
+ - scipy
+ - pandas
  - torch (optional, CPU only; ``pip install ztlearn[torch]``, then ``ZTLEARN_BACKEND=torch``)
 
 Features
 --------
  - Keras like Sequential API for building models.
- - Built on Numpy and Matplotlib.
+ - Built on Numpy and Matplotlib, with PyTorch (CPU) as an optional second backend.
+ - Dense, convolution, pooling, recurrent (RNN, GRU, LSTM), normalisation, attention and transformer layers.
+ - ``GPT`` and encoder-decoder ``Transformer`` models, ready-made or built layer by layer.
+ - Gradients from hand-written backward passes or from automatic differentiation.
+ - Classical estimators: linear, logistic, polynomial and elastic-net regression, KMeans, PCA, KNN and Perceptron.
  - Examples folder with readily implemented machine learning models.
 
 Install
 -------
-  - pip install ztlearn
+The released version (2.2.0)::
+
+    pip install ztlearn
+    pip install ztlearn[torch]      # with the optional PyTorch backend
+
+The current ``master``, from a clone of the repository::
+
+    git clone https://github.com/jefkine/zeta-learn.git
+    cd zeta-learn
+    pip install -e .
+
+``import ztlearn; print(ztlearn.__version__)`` prints the installed version, and ``CHANGELOG.md`` lists
+what each release added.
+
+Running the examples
+--------------------
+Run an example from inside its own directory, because the dataset loaders download and read
+their files relative to it::
+
+    cd examples/digits
+    python digits_cnn.py
+
+Each example trains a model, prints its summary and the loss per epoch, and shows its plots
+(set ``MPLBACKEND=Agg`` in the environment to run without a display).
+
+Choosing the backend and the differentiation mode
+-------------------------------------------------
+Both are chosen before a model is built, in the environment or in code::
+
+    ZTLEARN_BACKEND=torch ZTLEARN_DIFF=auto python digits_cnn.py
+
+.. code:: python
+
+  from ztlearn import backend as B
+
+  B.set_backend('torch')            # 'numpy' is the default
+  B.set_differentiation('auto')     # 'manual' is the default
+
+``fit``, ``predict`` and ``evaluate`` take numpy arrays on either backend. See ``docs/source/backend.rst``
+and ``docs/source/differentiation.rst``.
 
 Running the tests
 -----------------
@@ -118,7 +163,71 @@ writes the target for a source. Both output logits and compile with ``sparse_cat
   print(model.translate(source[:2], START))
 
 The examples ``examples/text/shakespeare/shakespeare_gpt.py`` and ``examples/text/seq2seq/seq2seq_transformer.py``
-train larger versions of these two models, and ``seq2seq_layers.py`` and ``shakespeare_layers.py`` in the same directories build them layer by layer. The examples take no command-line options: each file holds a fixed model, so edit the file to change a set-up, and uncomment one of its commented alternative lines. See ``CHANGELOG.md`` for everything added in 2.1.
+train larger versions of these two models, and ``seq2seq_layers.py`` and ``shakespeare_layers.py`` in the same directories build them layer by layer. The examples take no command-line options: each file holds a fixed model, so edit the file to change a set-up, and uncomment one of its commented alternative lines. See ``CHANGELOG.md`` for everything added in 2.1 and 2.2.
+
+Padding masks and quiet training (version 2.2)
+----------------------------------------------
+Version 2.2 lets the encoder-decoder models train on sources of different lengths. Shorter sequences are
+padded on the right with one extra token: ``Transformer(..., pad_token = id)`` masks that token in the attention
+and compiles with ``masked_sparse_categorical_crossentropy``, which ignores the label ``-1`` that
+``seq2seq_pairs(..., pad_token = id)`` gives to padded target positions. ``translate(..., end_token = id)`` stops a
+row at its end token. ``fit`` and ``evaluate`` take ``log = False`` to print nothing. ``ztlearn.__version__`` is
+now the version string.
+
+.. code-block:: python
+
+  import numpy as np
+
+  from ztlearn import backend as B
+  from ztlearn.dl.models import Transformer
+  from ztlearn.optimizers import register_opt
+  from ztlearn.utils import seq2seq_pairs
+
+  B.seed(1)
+  START, PAD = 11, 10                                # the decoder's first input token and the padding token
+  source = np.random.RandomState(1).randint(0, 10, (200, 4))
+  source[:100, 3] = PAD                              # half of the sources have three digits, padded on the right
+  target = np.sort(source, axis = 1)                 # PAD is the largest id, so it stays on the right
+
+  x, y   = seq2seq_pairs(source, target, START, pad_token = PAD)   # label -1 at the padded target positions
+
+  model = Transformer(11, 12, 4, 4, 16, 1, 2, pad_token = PAD)     # the mask and the masked loss are set up inside
+  model.compile(optimizer = register_opt(optimizer_name = 'adam', lr = 0.01))
+  model.fit(x, y, batch_size = 32, epochs = 5, log = False)        # log = False: no progress output
+
+  print(model.translate(source[:2], START))
+
+Models built layer by layer (on master, after 2.2)
+--------------------------------------------------
+Not yet in a release: a transformer can be written with one ``add`` line for each box of figure 1 of
+"Attention Is All You Need". ``AddNorm(layer)`` is the "Add & Norm" box around a layer,
+``Sequential(..., context = encoder)`` is a model that reads the output of another model,
+``Seq2Seq(encoder, decoder)`` joins the two, and the functions ``generate`` and ``translate`` of
+``ztlearn.dl.models`` write text with such models.
+
+.. code-block:: python
+
+  from ztlearn import backend as B
+  from ztlearn.dl.models import Sequential, generate
+  from ztlearn.dl.layers import AddNorm, MultiHeadAttention, FeedForward
+  from ztlearn.dl.layers import Dense, Embedding, PositionalEmbedding
+  from ztlearn.optimizers import register_opt
+  from ztlearn.utils import next_token_pairs
+
+  B.seed(1)
+  tokens = [i % 5 for i in range(200)]               # the repeating sequence 0 1 2 3 4 0 1 ...
+  x, y   = next_token_pairs(tokens, 8)
+
+  model = Sequential(init_method = 'glorot_uniform')
+  model.add(Embedding(5, 16, input_length = 8))                    # embedding
+  model.add(PositionalEmbedding(8))                                # learned positions
+  model.add(AddNorm(MultiHeadAttention(2, causal = True)))         # masked multi-head attention, add & norm
+  model.add(AddNorm(FeedForward(32)))                              # feed forward, add & norm
+  model.add(Dense(5))                                              # linear (the softmax is in the loss)
+  model.compile(loss = 'sparse_categorical_crossentropy', optimizer = register_opt(optimizer_name = 'adam', lr = 0.01))
+  model.fit(x, y, batch_size = 32, epochs = 5, log = False)
+
+  print(generate(model, [0, 1, 2], 5, temperature = 0))            # [0 1 2 3 4 0 1 2]
 
 Benchmarks
 ----------
