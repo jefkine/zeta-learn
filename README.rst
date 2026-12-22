@@ -27,6 +27,17 @@ Install
 -------
   - pip install ztlearn
 
+Running the tests
+-----------------
+From a clone of the repository::
+
+    pip install -e . pytest
+    scripts/run-tests.sh
+
+``scripts/run-tests.sh unit``, ``integration`` or ``regression`` runs one suite, and any
+further arguments go to pytest (``scripts/run-tests.sh unit -k dense``). The integration
+tests need PyTorch (``pip install ztlearn[torch]``) and are skipped without it.
+
 Layers, parameters and optimizers (version 2.0)
 -----------------------------------------------
 Every trainable array is a ``Parameter`` (``value``, ``grad``, ``name``, ``trainable``).
